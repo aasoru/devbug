@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { test, expect, TOOLS } from './fixtures';
+import { test, expect, PAGES } from './fixtures';
 import { makePng } from './png';
 
 // WCAG 2.2 level AA, checked by axe-core (CLAUDE.md, "Usability & accessibility"). axe catches
@@ -19,7 +19,7 @@ for (const scheme of ['light', 'dark']) {
   test.describe(`Accessibility, ${scheme} theme`, () => {
     test.beforeEach(({ page }) => page.emulateMedia({ colorScheme: scheme }));
 
-    for (const path of ['/', ...TOOLS.map((t) => t.path)]) {
+    for (const path of ['/', ...PAGES.map((t) => t.path)]) {
       test(`${path} as it opens`, async ({ page }) => {
         await page.goto(path);
         await expectAccessible(page, path);
@@ -122,7 +122,7 @@ test.describe('Keyboard', () => {
   });
 
   test('every control shows where the focus is', async ({ page }) => {
-    for (const path of ['/', ...TOOLS.map((t) => t.path)]) {
+    for (const path of ['/', ...PAGES.map((t) => t.path)]) {
       await page.goto(path);
       for (let i = 0; i < 40; i++) {
         await page.keyboard.press('Tab');

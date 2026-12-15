@@ -1,0 +1,117 @@
+import { describe, it, expect } from 'vitest';
+import { createGame, FIELD, makeRandom, RULES, stepGame } from '@/components/SkyRaid/engine';
+
+// Runs the game for `seconds` at 60 steps a second with the same input.
+const run = (game, seconds, input = {}) => {
+  for (let i = 0; i < Math.round(seconds * 60); i++) stepGame(game, input, 1 / 60);
+  return game;
+};
+// A game with nothing coming: no spawns, so a test only sees what it sets up.
+const quietGame = () => Object.assign(createGame(1), { nextSpawn: Infinity });
+
+describe('Sky Raid', () => {
+  it('the same seed plays the same game', () => {
+    const a = run(createGame(42), 20, { x: 0.3 });
+    const b = run(createGame(42), 20, { x: 0.3 });
+    expect(b.score).toBe(a.score);
+    expect(b.enemies.map((e) => e.x)).toEqual(a.enemies.map((e) => e.x));
+    expect(makeRandom(7)()).toBe(makeRandom(7)());
+  });
+
+  it('the player moves with the keys, no faster on diagonals, and stays on the field', () => {
+    const game = quietGame();
+    stepGame(game, { x: 1 }, 1 / 60);
+    expect(game.player.x).toBeCloseTo(RULES.playerSpeed / 60, 6);
+    const before = { ...game.player };
+    stepGame(game, { x: 1, y: 1 }, 1 / 60);
+    expect(Math.hypot(game.player.x - before.x, game.player.y - before.y)).toBeCloseTo(RULES.playerSpeed / 60, 6);
+    run(game, 5, { x: -1, y: -1 });
+    expect(game.player.x).toBeCloseTo(-FIELD.width / 2 + RULES.playerRadius, 6);
+    expect(game.player.y).toBeCloseTo(-FIELD.height / 2 + RULES.playerRadius, 6);
+  });
+
+  it('with a pointer or a finger it flies to that point without overshooting', () => {
+    const game = quietGame();
+    run(game, 2, { target: { x: 2, y: -3 } });
+    expect(game.player).toEqual({ x: 2, y: -3 });
+  });
+
+  it('it fires on its own, and its shots leave the field', () => {
+    const game = quietGame();
+    run(game, 1);
+    expect(game.shots.length).toBeGreaterThan(3);
+    expect(game.shots.every((s) => s.x === 0)).toBe(true);
+    game.nextShot = Infinity; // stop firing: the shots in the air fly off
+    run(game, 2);
+    expect(game.shots).toHaveLength(0);
+  });
+
+  it('a shot that hits an enemy downs it and scores', () => {
+    const game = quietGame();
+    game.nextShot = Infinity;
+    game.enemies.push({ x: 0, y: 2, speed: 0, fireIn: Infinity });
+    game.shots.push({ x: 0, y: 1 });
+    run(game, 0.5);
+    expect(game.enemies).toHaveLength(0);
+    expect(game.score).toBe(RULES.pointsPerEnemy);
+  });
+
+  it('enemies come in from the top, more often as time goes on, and fire downwards', () => {
+    const early = run(createGame(3), 5);
+    const late = Object.assign(createGame(3), { time: 70 });
+    run(late, 5);
+    expect(early.enemies.length).toBeGreaterThan(0);
+    // Spawns counted by score + those still flying (the player stands still and fires).
+    const spawned = (g) => g.score / RULES.pointsPerEnemy + g.enemies.length;
+    expect(spawned(late)).toBeGreaterThan(spawned(early));
+    const shooter = quietGame();
+    shooter.nextShot = Infinity;
+    shooter.enemies.push({ x: 3, y: 5, speed: 0, fireIn: 0.1 });
+    run(shooter, 0.3);
+    expect(shooter.enemyShots).toHaveLength(1);
+    expect(shooter.enemyShots[0].y).toBeLessThan(5);
+  });
+
+  it('a hit costs a life, then the player is safe for a moment', () => {
+    const game = quietGame();
+    game.nextShot = Infinity;
+    game.enemyShots.push({ x: 0, y: RULES.playerY + 0.3 }, { x: 0, y: RULES.playerY + 0.5 });
+    stepGame(game, {}, 1 / 60);
+    expect(game.lives).toBe(RULES.lives - 1);
+    expect(game.invulnerable).toBeGreaterThan(0);
+    run(game, 0.2); // the second shot passes through while safe
+    expect(game.lives).toBe(RULES.lives - 1);
+  });
+
+  it('ramming an enemy also costs a life, and the enemy goes', () => {
+    const game = quietGame();
+    game.nextShot = Infinity;
+    game.enemies.push({ x: 0, y: RULES.playerY, speed: 0, fireIn: Infinity });
+    stepGame(game, {}, 1 / 60);
+    expect(game.lives).toBe(RULES.lives - 1);
+    expect(game.enemies).toHaveLength(0);
+  });
+
+  it('the last life ends the game, and an ended game no longer changes', () => {
+    const game = quietGame();
+    game.nextShot = Infinity;
+    game.lives = 1;
+    game.enemyShots.push({ x: 0, y: RULES.playerY });
+    stepGame(game, {}, 1 / 60);
+    expect(game.over).toBe(true);
+    const time = game.time;
+    run(game, 1, { x: 1 });
+    expect(game.time).toBe(time);
+    expect(game.player.x).toBe(0);
+  });
+
+  it('a long frame is cut short, so nothing jumps through anything', () => {
+    const game = quietGame();
+    game.nextShot = Infinity;
+    game.enemies.push({ x: 0, y: 2, speed: 0, fireIn: Infinity });
+    game.shots.push({ x: 0, y: 0.5 });
+    for (let i = 0; i < 10; i++) stepGame(game, {}, 2); // e.g. back from a background tab
+    expect(game.score).toBe(RULES.pointsPerEnemy);
+    expect(game.time).toBeCloseTo(10 * RULES.maxStep, 6);
+  });
+});

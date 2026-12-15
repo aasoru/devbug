@@ -1,4 +1,4 @@
-import { test, expect, TOOLS } from './fixtures';
+import { test, expect, PAGES } from './fixtures';
 
 test.describe('Smoke', () => {
   test('home loads', async ({ page }) => {
@@ -6,7 +6,7 @@ test.describe('Smoke', () => {
     await expect(page.getByRole('heading', { name: 'devbug', level: 1 })).toBeVisible();
   });
 
-  for (const tool of TOOLS) {
+  for (const tool of PAGES) {
     test(`${tool.path} loads`, async ({ page }) => {
       await page.goto(tool.path);
       await expect(page.getByRole('heading', { name: tool.title })).toBeVisible();
@@ -15,20 +15,20 @@ test.describe('Smoke', () => {
 });
 
 test.describe('Navigation', () => {
-  test('the sidebar and the home list every tool, and nothing else', async ({ page }) => {
+  test('the sidebar and the home list every tool and game, and nothing else', async ({ page }) => {
     await page.goto('/');
     const menu = page.locator('aside ul').getByRole('link');
-    await expect(menu).toHaveText(TOOLS.map((t) => t.sidebar));
+    await expect(menu).toHaveText(PAGES.map((t) => t.sidebar));
     const cards = page.locator('main').getByRole('link').filter({ has: page.locator('p.font-semibold') });
-    await expect(cards).toHaveCount(TOOLS.length);
-    for (const tool of TOOLS) await expect(cards.filter({ hasText: tool.card })).toHaveAttribute('href', tool.path);
+    await expect(cards).toHaveCount(PAGES.length);
+    for (const tool of PAGES) await expect(cards.filter({ hasText: tool.card })).toHaveAttribute('href', tool.path);
   });
 
   test('the sidebar marks the current section, and only that one', async ({ page }) => {
     const current = page.locator('aside ul [aria-current="page"]');
     await page.goto('/');
     await expect(current).toHaveCount(0); // the home isn't a menu entry
-    for (const tool of TOOLS) {
+    for (const tool of PAGES) {
       await page.locator('aside').getByRole('link', { name: tool.sidebar, exact: true }).click();
       await expect(page).toHaveURL(tool.path);
       await expect(current).toHaveCount(1);
@@ -48,7 +48,7 @@ test.describe('Navigation', () => {
     expect(await page.evaluate(() => window.__noReload)).toBe(true);
   });
 
-  for (const tool of TOOLS) {
+  for (const tool of PAGES) {
     test(`sidebar → ${tool.path}`, async ({ page }) => {
       await page.goto('/');
       await page.locator('aside').getByRole('link', { name: tool.sidebar, exact: true }).click();
@@ -155,7 +155,7 @@ test.describe('Mobile', () => {
 
 test.describe('Privacy', () => {
   // No analytics or third-party scripts: every request must stay on our own origin.
-  for (const tool of [{ path: '/' }, ...TOOLS]) {
+  for (const tool of [{ path: '/' }, ...PAGES]) {
     test(`${tool.path} makes no third-party requests`, async ({ page, baseURL }) => {
       const external = [];
       page.on('request', (req) => {
