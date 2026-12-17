@@ -1,37 +1,12 @@
-import { Color, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, LatheGeometry, Shape, SphereGeometry, Vector2 } from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ConeGeometry, CylinderGeometry } from 'three';
+
+import { ball, lathe, merge, mirror, plate } from './parts';
 
 // The enemy ships, built from three.js pieces in code (no model files). Each type is two
-// geometries: a lit hull and the parts that glow (lights, engines, eyes), every piece painted with
-// its colour per vertex and merged. So a whole type is two instanced meshes, one draw each,
+// geometries: a lit hull and the parts that glow (lights, engines, eyes), merged from coloured
+// pieces (parts.js). So a whole type is two instanced meshes, one draw each,
 // however many are on screen. Nose down the field (-y), top toward the camera (+z); each one is
 // about the size of its hitbox (ENEMY_TYPES[type].radius) or a little more.
-
-const toNonIndexed = (geometry) => (geometry.index ? geometry.toNonIndexed() : geometry);
-
-// Gives every vertex of `geometry` the same colour, so pieces keep theirs once merged.
-function paint(geometry, hex) {
-  const flat = toNonIndexed(geometry);
-  const { r, g, b } = new Color(hex);
-  const colors = new Float32Array(flat.attributes.position.count * 3);
-  for (let i = 0; i < colors.length; i += 3) colors.set([r, g, b], i);
-  flat.setAttribute('color', new Float32BufferAttribute(colors, 3));
-  return flat;
-}
-
-const merge = (pieces) => mergeGeometries(pieces.map(([geometry, hex]) => paint(geometry, hex)));
-
-const outline = (points) => {
-  const shape = new Shape();
-  points.forEach(([x, y], i) => (i ? shape.lineTo(x, y) : shape.moveTo(x, y)));
-  return shape;
-};
-// A flat part (wing, fin, plate): an outline extruded `depth` thick, centred on z.
-const plate = (points, depth) => new ExtrudeGeometry(outline(points), { depth, bevelEnabled: false }).translate(0, 0, -depth / 2);
-// A turned body around the y axis from [radius, y] pairs, flattened a little.
-const lathe = (profile, flatten = 0.75) => new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), 14).scale(1, 1, flatten);
-const ball = (radius, x, y, z) => new SphereGeometry(radius, 10, 8).translate(x, y, z);
-const mirror = (points) => [...points, ...points.slice().reverse().map(([x, y]) => [-x, y])];
 
 // Dart: an arrowhead in red, a delta wing and one hot engine at the back.
 function dart() {

@@ -6,6 +6,7 @@ import { twMerge } from 'tailwind-merge';
 
 import { useFullscreen } from '@/hooks/useFullscreen';
 import { createGame, RULES } from './engine';
+import { noPowers } from './powerUps';
 import { Hud } from './Hud';
 import { translator } from './i18n';
 import { keyAction } from './keys';
@@ -14,7 +15,7 @@ import { useKeyboardControls } from './hooks/useKeyboardControls';
 import { useSettings } from './hooks/useSettings';
 import { useSoundEffects } from './hooks/useSoundEffects';
 
-const NEW_HUD = { score: 0, lives: RULES.lives };
+const NEW_HUD = { score: 0, lives: RULES.lives, powers: noPowers() };
 
 const FRAME = {
   page: 'relative mx-auto aspect-5/7 w-full max-w-md touch-none select-none overflow-hidden rounded-md border bg-slate-950 outline-hidden ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
@@ -100,8 +101,8 @@ export default function Game() {
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, []);
 
-  const onChange = ({ score, lives, over }) => {
-    setHud({ score, lives });
+  const onChange = ({ score, lives, over, powers }) => {
+    setHud({ score, lives, powers });
     if (over) {
       setPhase('over');
       setBest((b) => Math.max(b, score));
@@ -140,6 +141,7 @@ export default function Game() {
         settings={settings}
         score={hud.score}
         lives={hud.lives}
+        powers={hud.powers}
         best={best}
         expanded={screen.expanded}
         actions={actions}

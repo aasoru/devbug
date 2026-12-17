@@ -11,6 +11,14 @@ export const SOUNDS = {
     { wave: 'sawtooth', from: 520, to: 80, duration: 0.4, volume: 0.1 },
     { wave: 'noise', from: 3000, to: 300, duration: 0.25, volume: 0.15 },
   ],
+  power: [ // a power-up picked up: a bright rising pair
+    { wave: 'triangle', from: 520, to: 1040, duration: 0.14, volume: 0.1 },
+    { wave: 'triangle', from: 780, to: 1560, duration: 0.2, volume: 0.07 },
+  ],
+  shield: [ // the shield takes a hit and goes
+    { wave: 'sine', from: 900, to: 180, duration: 0.3, volume: 0.12 },
+    { wave: 'noise', from: 4000, to: 700, duration: 0.2, volume: 0.1 },
+  ],
   blast: [{ wave: 'noise', from: 2400, to: 160, duration: 0.35, volume: 0.22 }],
   bigBlast: [ // a heavy goes down
     { wave: 'noise', from: 1800, to: 90, duration: 0.7, volume: 0.3 },

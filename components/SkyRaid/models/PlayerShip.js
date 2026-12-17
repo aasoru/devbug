@@ -21,6 +21,7 @@ const COLORS = {
   jetHot: '#f0f9ff', // full forward: white-hot
   tipLeft: '#f43f5e', // port red, starboard green, like real aircraft
   tipRight: '#22c55e',
+  shield: '#60a5fa',
 };
 
 const ENGINE_X = 0.1;
@@ -60,17 +61,19 @@ function makeGeometries() {
   return { fuselage, wings, fin, jets };
 }
 
-// throttle: a ref the scene keeps at -1..1 (the plane's speed up or down the field). Its velocity,
-// not its acceleration: that is already eased and lasts as long as the key is held, while an
-// acceleration would only flash for a few frames.
-export function PlayerShip({ ref, calm, throttle }) {
+// status: a ref the scene keeps up to date every frame, { throttle, shield }.
+// throttle is -1..1, the plane's speed up or down the field. Its velocity, not its acceleration:
+// that is already eased and lasts as long as the key is held, while an acceleration would only
+// flash for a few frames. shield: whether the shield is up, drawn as a bubble around the plane.
+export function PlayerShip({ ref, calm, status }) {
   const jets = useRef(null);
+  const bubble = useRef(null);
   const jetMaterial = useRef(null);
   const power = useRef(0);
   const geometries = useMemo(() => makeGeometries(), []);
 
   useFrame(({ clock }, delta) => {
-    power.current += (throttle.current - power.current) * (1 - Math.exp(-delta / JET.response));
+    power.current += (status.current.throttle - power.current) * (1 - Math.exp(-delta / JET.response));
     const p = power.current;
     const length = 1 + p * (p > 0 ? JET.forward : JET.back);
     // Two out-of-step waves: a lively flicker that never repeats exactly. Still when calm; the
@@ -80,6 +83,9 @@ export function PlayerShip({ ref, calm, throttle }) {
     jets.current.scale.set(1 + 0.25 * Math.max(0, p), length * flicker, 1);
     jetMaterial.current.opacity = JET.opacity * (p < 0 ? 1 + p * 0.45 : 1 + p * 0.15);
     jetMaterial.current.color.lerpColors(coolJet, hotJet, Math.max(0, p) * 0.6);
+
+    bubble.current.visible = status.current.shield;
+    bubble.current.scale.setScalar(calm ? 1 : 1 + 0.04 * Math.sin(t * 4)); // breathes, gently
   });
 
   return (
@@ -114,6 +120,17 @@ export function PlayerShip({ ref, calm, throttle }) {
       <mesh ref={jets} geometry={geometries.jets} position={[0, JET_Y + 0.1, -0.02]}>
         <meshBasicMaterial ref={jetMaterial} color={COLORS.jet} transparent opacity={JET.opacity} blending={AdditiveBlending} depthWrite={false} />
       </mesh>
+      {/* The shield: a faint glass bubble with a brighter wire lattice, flattened like the plane. */}
+      <group ref={bubble} visible={false}>
+        <mesh scale={[0.82, 0.82, 0.5]}>
+          <sphereGeometry args={[1, 24, 16]} />
+          <meshBasicMaterial color={COLORS.shield} transparent opacity={0.16} blending={AdditiveBlending} depthWrite={false} />
+        </mesh>
+        <mesh scale={[0.84, 0.84, 0.52]}>
+          <icosahedronGeometry args={[1, 1]} />
+          <meshBasicMaterial color={COLORS.shield} wireframe transparent opacity={0.28} blending={AdditiveBlending} depthWrite={false} />
+        </mesh>
+      </group>
     </group>
   );
 }

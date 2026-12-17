@@ -113,7 +113,7 @@ describe('Sky Raid', () => {
 
     const heavy = quietGame();
     heavy.enemies.push({ ...makeEnemy('heavy', () => 0.5, FIELD.width / 2, FIELD.height / 2), y: 2, vy: 0, fireIn: Infinity });
-    heavy.shots.push({ x: 0, y: 1.6 });
+    heavy.shots.push({ x: 0, y: 1.6, vx: 0 });
     stepGame(heavy, {}, 1 / 60);
     expect(types(heavy)).toEqual(['armor']);
 
@@ -132,7 +132,7 @@ describe('Sky Raid', () => {
     const game = quietGame();
     game.nextShot = Infinity;
     game.enemies.push(dart(0, 2));
-    game.shots.push({ x: 0, y: 1 });
+    game.shots.push({ x: 0, y: 1, vx: 0 });
     run(game, 0.5);
     expect(game.enemies).toHaveLength(0);
     expect(game.score).toBe(ENEMY_TYPES.dart.points);
@@ -186,7 +186,7 @@ describe('Sky Raid', () => {
     const game = quietGame();
     game.nextShot = Infinity;
     game.enemies.push(dart(1, 2));
-    game.shots.push({ x: 1, y: 1.8 });
+    game.shots.push({ x: 1, y: 1.8, vx: 0 });
     stepGame(game, {}, 1 / 60);
     expect(game.blasts).toEqual([{ x: 1, y: 2, kind: 'dart', age: 0 }]);
     run(game, blastLife('dart'));
@@ -225,7 +225,7 @@ describe('Sky Raid', () => {
     const game = quietGame();
     game.nextShot = Infinity;
     game.enemies.push(dart(0, 2));
-    game.shots.push({ x: 0, y: 0.5 });
+    game.shots.push({ x: 0, y: 0.5, vx: 0 });
     for (let i = 0; i < 10; i++) stepGame(game, {}, 2); // e.g. back from a background tab
     expect(game.score).toBe(ENEMY_TYPES.dart.points);
     expect(game.time).toBeCloseTo(10 * RULES.maxStep, 6);

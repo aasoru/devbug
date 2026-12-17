@@ -7,6 +7,7 @@ import { Object3D, SphereGeometry } from 'three';
 import { Backdrop } from './Backdrop';
 import { EnemyFleet } from './EnemyFleet';
 import { Explosions } from './Explosions';
+import { Pickups } from './Pickups';
 import { RULES, stepGame } from './engine';
 import { usePointerTarget } from './hooks/usePointerTarget';
 import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion';
@@ -44,17 +45,19 @@ const input = { x: 0, y: 0, target: null, fire: false };
 
 // The playfield, drawn from the game state every frame. While `playing`, it also steps the game
 // with the keys (`keys`: { x, y, fire }) or the pointer, firing on its own if `autoFire`; plays
-// the step's sounds (sound.play) and reports score / lives / end (onChange) only when they change.
+// the step's sounds (sound.play) and reports score / lives / powers / end (onChange) only when they
+// change (powers by the whole second left, as the HUD shows them).
 export function Scene({ game, playing, keys, autoFire, sound, onChange }) {
   const plane = useRef(null);
-  const throttle = useRef(0); // the plane's speed up the field, -1..1: the jets follow it
+  const status = useRef({ throttle: 0, shield: false }); // for the plane's jets and shield bubble
   const fleet = useRef(null);
   const blasts = useRef(null);
+  const pickups = useRef(null);
   const shots = useRef(null);
   const enemyShots = useRef(null);
   const pointer = usePointerTarget(playing);
   const calm = usePrefersReducedMotion();
-  const last = useRef({ score: -1, lives: -1, over: false });
+  const last = useRef(null);
 
   const shotGeometry = useMemo(() => new SphereGeometry(RULES.shotRadius, 8, 8), []);
 
@@ -81,16 +84,22 @@ export function Scene({ game, playing, keys, autoFire, sound, onChange }) {
     );
     // Rolls into the turn: right wing down when flying right (the velocity is already eased).
     plane.current.rotation.y = (g.player.vx / RULES.playerSpeed) * MAX_BANK + shake * SHAKE.roll * Math.sin(since * 61);
-    throttle.current = g.player.vy / RULES.playerSpeed;
+    status.current.throttle = g.player.vy / RULES.playerSpeed;
+    status.current.shield = g.power.shield;
     // Gone once it's down; blinks while it can't be hit.
     plane.current.visible = g.wreck === 0 && (g.invulnerable === 0 || Math.floor(g.invulnerable * 10) % 2 === 0);
     fleet.current.draw(g.enemies);
     blasts.current.draw(g.blasts, calm);
+    pickups.current.draw(g.pickups, calm);
     place(shots.current, g.shots);
     place(enemyShots.current, g.enemyShots);
+    const triple = Math.ceil(g.power.triple);
+    const rapid = Math.ceil(g.power.rapid);
+    const { shield } = g.power;
     const seen = last.current;
-    if (g.score !== seen.score || g.lives !== seen.lives || g.over !== seen.over) {
-      last.current = { score: g.score, lives: g.lives, over: g.over };
+    if (!seen || g.score !== seen.score || g.lives !== seen.lives || g.over !== seen.over
+      || triple !== seen.powers.triple || rapid !== seen.powers.rapid || shield !== seen.powers.shield) {
+      last.current = { score: g.score, lives: g.lives, over: g.over, powers: { triple, rapid, shield } };
       onChange(last.current);
     }
   });
@@ -100,8 +109,9 @@ export function Scene({ game, playing, keys, autoFire, sound, onChange }) {
       <ambientLight intensity={0.7} />
       <directionalLight position={[3, -4, 8]} intensity={1.6} />
       <Backdrop playing={playing} calm={calm} />
-      <PlayerShip ref={plane} calm={calm} throttle={throttle} />
+      <PlayerShip ref={plane} calm={calm} status={status} />
       <EnemyFleet ref={fleet} />
+      <Pickups ref={pickups} />
       <Explosions ref={blasts} />
       <Swarm ref={shots} geometry={shotGeometry} color="#fde047" emissive="#facc15" max={MAX_SHOTS} />
       <Swarm ref={enemyShots} geometry={shotGeometry} color="#f472b6" emissive="#db2777" max={MAX_SHOTS} />

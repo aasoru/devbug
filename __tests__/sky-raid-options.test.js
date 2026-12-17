@@ -42,7 +42,7 @@ describe('Sky Raid settings', () => {
 
 describe('Sky Raid sounds', () => {
   it('every event of the engine has a sound, short and quiet', () => {
-    const events = [{ type: 'shot' }, { type: 'armor' }, { type: 'hit' }, { type: 'blast', kind: 'player' },
+    const events = [{ type: 'shot' }, { type: 'armor' }, { type: 'hit' }, { type: 'shield' }, { type: 'power', kind: 'life' }, { type: 'blast', kind: 'player' },
       ...Object.keys(ENEMY_TYPES).map((kind) => ({ type: 'blast', kind }))];
     for (const event of events) {
       const layers = SOUNDS[soundFor(event)];

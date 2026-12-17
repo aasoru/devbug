@@ -1,0 +1,64 @@
+// Sky Raid's power-ups, without React or 3D: what a downed enemy may drop, what each power-up
+// does once picked up, and how they change the plane's gun. The engine moves the pickups and
+// calls these; the scene draws them.
+//   triple — three shots at once, fanning out, for a while
+//   rapid  — twice the rate of fire, for a while
+//   shield — takes the next hit instead of a life
+//   life   — one more life (up to a cap; at the cap, points instead)
+
+export const POWER_UPS = {
+  triple: { weight: 3, lasts: 10 },
+  rapid: { weight: 3, lasts: 10 },
+  shield: { weight: 2 },
+  life: { weight: 1 },
+};
+// The chance a downed enemy drops one: tougher enemies are better worth it.
+export const DROP_CHANCE = { dart: 0.06, weaver: 0.1, diver: 0.12, heavy: 0.5 };
+export const PICKUP = { radius: 0.4, fall: 1.5 }; // world units, units/s down the field
+export const MAX_LIVES = 5;
+export const LIFE_AT_CAP_POINTS = 500;
+export const RAPID_RATE = 2; // times faster
+export const TRIPLE_SPREAD = 3; // sideways speed of the side shots (units/s)
+export const SHIELD_GRACE = 1; // s safe after the shield takes a hit, so the next shot doesn't land at once
+
+// The plane's powers at the start: none.
+export const noPowers = () => ({ triple: 0, rapid: 0, shield: false }); // s left, s left, on
+
+function pickKind(random) {
+  let total = 0;
+  for (const { weight } of Object.values(POWER_UPS)) total += weight;
+  let roll = random() * total;
+  for (const [kind, { weight }] of Object.entries(POWER_UPS)) {
+    roll -= weight;
+    if (roll < 0) return kind;
+  }
+  return 'triple'; // only if random() returned exactly 1
+}
+
+// What an enemy of `type` downed at x, y leaves behind: a pickup, or null.
+export function maybeDrop(type, x, y, random) {
+  if (random() >= DROP_CHANCE[type]) return null;
+  return { x, y, kind: pickKind(random), age: 0 };
+}
+
+// Gives the game the power-up `kind`. Timed ones start over (they don't add up).
+export function collect(game, kind) {
+  const { lasts } = POWER_UPS[kind];
+  if (lasts) game.power[kind] = lasts;
+  else if (kind === 'shield') game.power.shield = true;
+  else if (game.lives < MAX_LIVES) game.lives += 1;
+  else game.score += LIFE_AT_CAP_POINTS;
+  game.events.push({ type: 'power', kind });
+}
+
+export function wearOff(power, dt) {
+  power.triple = Math.max(0, power.triple - dt);
+  power.rapid = Math.max(0, power.rapid - dt);
+}
+
+export const shotInterval = (power, every) => (power.rapid > 0 ? every / RAPID_RATE : every);
+
+const ONE = [0];
+const THREE = [-TRIPLE_SPREAD, 0, TRIPLE_SPREAD];
+// The sideways speeds of the shots one trigger pull fires.
+export const shotSpread = (power) => (power.triple > 0 ? THREE : ONE);

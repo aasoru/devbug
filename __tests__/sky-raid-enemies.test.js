@@ -112,12 +112,12 @@ describe('Sky Raid enemies', () => {
     const game = Object.assign(createGame(1), { nextSpawn: Infinity, nextShot: Infinity });
     const heavy = { ...makeEnemy('heavy', fixed(0.5), HALF_W, HALF_H), y: 3, vy: 0, fireIn: Infinity };
     game.enemies.push(heavy);
-    game.shots.push({ x: 0, y: 2 });
+    game.shots.push({ x: 0, y: 2, vx: 0 });
     stepGame(game, {}, 1 / 60);
     expect(heavy.hp).toBe(ENEMY_TYPES.heavy.hp - 1);
     expect(heavy.flash).toBeGreaterThan(0);
     expect(game.score).toBe(0);
-    for (let i = 1; i < ENEMY_TYPES.heavy.hp; i++) game.shots.push({ x: 0, y: 2 + i * 0.01 });
+    for (let i = 1; i < ENEMY_TYPES.heavy.hp; i++) game.shots.push({ x: 0, y: 2 + i * 0.01, vx: 0 });
     stepGame(game, {}, 1 / 60);
     expect(game.enemies).toHaveLength(0);
     expect(game.score).toBe(ENEMY_TYPES.heavy.points);

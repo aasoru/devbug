@@ -1,11 +1,12 @@
 // Sky Raid's rules, without React or 3D: a playfield in world units, the player's plane, its
-// shots, the enemies (their types live in enemies.js) and theirs. stepGame advances it by dt seconds; the scene only draws it.
+// shots, the enemies (their types live in enemies.js) and theirs, and power-ups (powerUps.js). stepGame advances it by dt seconds; the scene only draws it.
 // The game is mutated in place (it steps 60 times a second; new objects every frame would only
 // feed the garbage collector), and randomness comes from a seeded generator, so a game can be
 // replayed exactly in tests.
 // Each step also lists what happened in it (game.events: shots, blasts, hits) for the sound.
 
 import { enemyFire, ENEMY_TYPES, HIT_FLASH, makeEnemy, moveEnemy, pickType } from './enemies';
+import { collect, maybeDrop, noPowers, PICKUP, SHIELD_GRACE, shotInterval, shotSpread, wearOff } from './powerUps';
 
 export const FIELD = { width: 10, height: 14 }; // x: -5..5, y: -7 (bottom) .. 7 (top)
 const HALF_W = FIELD.width / 2;
@@ -57,11 +58,14 @@ export function createGame(seed = Date.now()) {
     invulnerable: 0,
     wreck: 0, // s left of the player's crash; above 0 the plane is down
     player: { x: 0, y: RULES.playerY, vx: 0, vy: 0 },
-    shots: [], // the player's: { x, y }
+    shots: [], // the player's: { x, y, vx }
     enemyShots: [], // { x, y, vx, vy }
     enemies: [], // see makeEnemy in enemies.js
     blasts: [], // explosions: { x, y, kind (an enemy type or 'player'), age }
-    events: [], // what happened in the last step: { type: 'shot' | 'armor' | 'hit' | 'blast', kind? }
+    pickups: [], // power-ups falling down the field: { x, y, kind, age }
+    power: noPowers(), // what the plane has now
+    // What happened in the last step: { type: 'shot' | 'armor' | 'hit' | 'shield' | 'power' | 'blast', kind? }
+    events: [],
     nextShot: 0,
     nextSpawn: 0.6,
   };
@@ -129,6 +133,48 @@ function blowUp(game, { x, y }, kind) {
   game.events.push({ type: 'blast', kind });
 }
 
+// Firing, a volley (one shot, or three with triple) at the gun's pace. Not firing, the gun stays
+// ready: pressing fire shoots at once.
+function fire(game, input, dt) {
+  const { player, power } = game;
+  game.nextShot -= dt;
+  if (input.fire && game.nextShot <= 0) {
+    for (const vx of shotSpread(power)) game.shots.push({ x: player.x, y: player.y + RULES.playerRadius, vx });
+    game.events.push({ type: 'shot' });
+    game.nextShot += shotInterval(power, RULES.shotEvery);
+  } else if (game.nextShot < 0) {
+    game.nextShot = 0;
+  }
+}
+
+// The player hit by a shot or rammed by an enemy: the shield takes it if it's up; otherwise a life
+// goes. Then a moment of safety. The last life brings the plane down.
+function hitPlayer(game) {
+  const { player } = game;
+  const shot = game.enemyShots.find((s) => touching(s, RULES.shotRadius, player, RULES.playerRadius));
+  const enemy = game.enemies.find((e) => !e.down && touching(e, ENEMY_TYPES[e.type].radius, player, RULES.playerRadius));
+  if (!shot && !enemy) return;
+  if (shot) shot.spent = true;
+  if (enemy) {
+    enemy.down = true;
+    blowUp(game, enemy, enemy.type);
+  }
+  if (game.power.shield) {
+    game.power.shield = false;
+    game.invulnerable = SHIELD_GRACE;
+    game.events.push({ type: 'shield' });
+    return;
+  }
+  game.lives -= 1;
+  game.invulnerable = RULES.invulnerableFor;
+  if (game.lives <= 0) {
+    game.wreck = RULES.wreckFor;
+    blowUp(game, player, 'player');
+  } else {
+    game.events.push({ type: 'hit' });
+  }
+}
+
 // Seconds until the next enemy: shorter as the game goes on, down to a floor.
 export const spawnInterval = (time) => Math.max(RULES.spawnEveryMin, RULES.spawnEvery - time * 0.01);
 
@@ -142,6 +188,7 @@ export function stepGame(game, input = {}, rawDt = 0) {
   game.time += dt;
   game.invulnerable = Math.max(0, game.invulnerable - dt);
   for (const blast of game.blasts) blast.age += dt;
+  wearOff(game.power, dt);
 
   // Once it's down, the plane neither moves, fires nor gets hit; the game ends when its crash does.
   const flying = game.wreck === 0;
@@ -152,15 +199,7 @@ export function stepGame(game, input = {}, rawDt = 0) {
 
   if (flying) {
     movePlayer(game, input, dt);
-    // Firing, a shot every shotEvery. Not firing, the gun stays ready: pressing fire shoots at once.
-    game.nextShot -= dt;
-    if (input.fire && game.nextShot <= 0) {
-      game.shots.push({ x: player.x, y: player.y + RULES.playerRadius });
-      game.events.push({ type: 'shot' });
-      game.nextShot += RULES.shotEvery;
-    } else if (game.nextShot < 0) {
-      game.nextShot = 0;
-    }
+    fire(game, input, dt);
   }
 
   // Enemies come in from the top, more often and of more kinds as time goes on.
@@ -170,7 +209,14 @@ export function stepGame(game, input = {}, rawDt = 0) {
     game.nextSpawn += spawnInterval(game.time);
   }
 
-  for (const shot of game.shots) shot.y += RULES.shotSpeed * dt;
+  for (const shot of game.shots) {
+    shot.x += shot.vx * dt;
+    shot.y += RULES.shotSpeed * dt;
+  }
+  for (const pickup of game.pickups) {
+    pickup.y -= PICKUP.fall * dt;
+    pickup.age += dt;
+  }
   for (const shot of game.enemyShots) {
     shot.x += shot.vx * dt;
     shot.y += shot.vy * dt;
@@ -194,6 +240,8 @@ export function stepGame(game, input = {}, rawDt = 0) {
           enemy.down = true;
           game.score += points;
           blowUp(game, enemy, enemy.type);
+          const pickup = maybeDrop(enemy.type, enemy.x, enemy.y, random);
+          if (pickup) game.pickups.push(pickup);
           break;
         }
         game.events.push({ type: 'armor' });
@@ -201,34 +249,24 @@ export function stepGame(game, input = {}, rawDt = 0) {
     }
   }
 
-  // The player hit by a shot or rammed by an enemy: a life goes, then a moment of safety. The
-  // last one brings the plane down.
-  if (flying && game.invulnerable === 0) {
-    const shot = game.enemyShots.find((s) => touching(s, RULES.shotRadius, player, RULES.playerRadius));
-    const enemy = game.enemies.find((e) => !e.down && touching(e, ENEMY_TYPES[e.type].radius, player, RULES.playerRadius));
-    if (shot || enemy) {
-      if (shot) shot.spent = true;
-      if (enemy) {
-        enemy.down = true;
-        blowUp(game, enemy, enemy.type);
-      }
-      game.lives -= 1;
-      game.invulnerable = RULES.invulnerableFor;
-      if (game.lives <= 0) {
-        game.wreck = RULES.wreckFor;
-        blowUp(game, player, 'player');
-      } else {
-        game.events.push({ type: 'hit' });
+  // Pickups flown into are taken (even while blinking after a hit: they're good news).
+  if (flying) {
+    for (const pickup of game.pickups) {
+      if (touching(pickup, PICKUP.radius, player, RULES.playerRadius)) {
+        pickup.taken = true;
+        collect(game, pickup.kind);
       }
     }
   }
+  if (flying && game.invulnerable === 0) hitPlayer(game);
 
   // Off the field, spent or shot down: gone.
   const margin = 1;
-  prune(game.shots, (s) => !s.spent && s.y < HALF_H + margin);
   const outside = (o) => o.y < -HALF_H - margin || o.y > HALF_H + 2 * margin || Math.abs(o.x) > HALF_W + margin;
-  prune(game.enemyShots, (s) => !s.spent && !outside(s)); // aimed shots can leave by the sides
-  prune(game.enemies, (e) => !e.down && !outside(e)); // so can a diver that missed
+  prune(game.shots, (s) => !s.spent && !outside(s)); // triple's side shots leave by the sides
+  prune(game.enemyShots, (s) => !s.spent && !outside(s)); // so can aimed shots
+  prune(game.pickups, (p) => !p.taken && !outside(p));
+  prune(game.enemies, (e) => !e.down && !outside(e)); // and a diver that missed
   prune(game.blasts, (b) => b.age < blastLife(b.kind));
   return game;
 }
