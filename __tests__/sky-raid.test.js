@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createGame, FIELD, makeRandom, RULES, spawnInterval, stepGame } from '@/components/SkyRaid/engine';
+import { blastLife, createGame, FIELD, makeRandom, RULES, spawnInterval, stepGame } from '@/components/SkyRaid/engine';
 import { ENEMY_TYPES, makeEnemy } from '@/components/SkyRaid/enemies';
 
 // Runs the game for `seconds` at 60 steps a second with the same input.
@@ -135,12 +135,49 @@ describe('Sky Raid', () => {
     expect(game.enemies).toHaveLength(0);
   });
 
-  it('the last life ends the game, and an ended game no longer changes', () => {
+  it('a hit keeps the player safe for 2 s, no more', () => {
+    const game = quietGame();
+    game.nextShot = Infinity;
+    game.enemyShots.push({ x: 0, y: RULES.playerY, vx: 0, vy: 0 });
+    stepGame(game, {}, 1 / 60);
+    run(game, 1.9);
+    expect(game.invulnerable).toBeGreaterThan(0);
+    run(game, 0.2);
+    expect(game.invulnerable).toBe(0);
+  });
+
+  it('an enemy that goes down blows up where it was, and the blast fades away', () => {
+    const game = quietGame();
+    game.nextShot = Infinity;
+    game.enemies.push(dart(1, 2));
+    game.shots.push({ x: 1, y: 1.8 });
+    stepGame(game, {}, 1 / 60);
+    expect(game.blasts).toEqual([{ x: 1, y: 2, kind: 'dart', age: 0 }]);
+    run(game, blastLife('dart'));
+    expect(game.blasts).toHaveLength(0);
+    const rammed = quietGame();
+    rammed.nextShot = Infinity;
+    rammed.enemies.push(dart(0, RULES.playerY));
+    stepGame(rammed, {}, 1 / 60);
+    expect(rammed.blasts.map((b) => b.kind)).toEqual(['dart']);
+  });
+
+  it('the last life brings the plane down: it blows up, the game plays on a moment, then ends', () => {
     const game = quietGame();
     game.nextShot = Infinity;
     game.lives = 1;
     game.enemyShots.push({ x: 0, y: RULES.playerY, vx: 0, vy: -6 });
     stepGame(game, {}, 1 / 60);
+    expect(game.lives).toBe(0);
+    expect(game.over).toBe(false);
+    expect(game.blasts.map((b) => b.kind)).toEqual(['player']);
+    game.enemies.push(dart(3, 4));
+    game.enemies[0].vy = -2;
+    run(game, RULES.wreckFor / 2, { x: 1 });
+    expect(game.player.x).toBe(0); // down: it no longer flies…
+    expect(game.shots).toHaveLength(0); // …nor fires
+    expect(game.enemies[0].y).toBeLessThan(4); // while the rest plays on
+    run(game, RULES.wreckFor / 2 + 0.05);
     expect(game.over).toBe(true);
     const time = game.time;
     run(game, 1, { x: 1 });

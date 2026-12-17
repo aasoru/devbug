@@ -6,6 +6,7 @@ import { Object3D, SphereGeometry } from 'three';
 
 import { Backdrop } from './Backdrop';
 import { EnemyFleet } from './EnemyFleet';
+import { Explosions } from './Explosions';
 import { RULES, stepGame } from './engine';
 import { usePointerTarget } from './hooks/usePointerTarget';
 import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion';
@@ -13,6 +14,8 @@ import { PlayerShip } from './models/PlayerShip';
 
 const MAX_SHOTS = 128;
 const MAX_BANK = 0.6; // rad (~35°): how far the plane rolls into a turn at full sideways speed
+// A hit shakes the plane for a moment, hard at first and dying out (drawn only: the hitbox stays).
+const SHAKE = { for: 0.45, amount: 0.18, roll: 0.35 }; // s, world units, rad
 
 // Every shot is one instance of a single mesh: one draw, whatever their number, and
 // no React work per frame — their positions are written straight into the instance matrices.
@@ -43,6 +46,7 @@ export function Scene({ game, playing, axes, onChange }) {
   const plane = useRef(null);
   const throttle = useRef(0); // the plane's speed up the field, -1..1: the jets follow it
   const fleet = useRef(null);
+  const blasts = useRef(null);
   const shots = useRef(null);
   const enemyShots = useRef(null);
   const pointer = usePointerTarget(playing);
@@ -58,13 +62,21 @@ export function Scene({ game, playing, axes, onChange }) {
     if (axes.current.x || axes.current.y) pointer.forget();
     const target = pointer.target.current;
     if (playing) stepGame(g, target ? { target } : axes.current, delta);
-    plane.current.position.set(g.player.x, g.player.y, 0);
+    // Shaken for a moment after a hit (not with reduced motion: the blinking already says it).
+    const since = RULES.invulnerableFor - g.invulnerable;
+    const shake = !calm && g.invulnerable > 0 && since < SHAKE.for ? 1 - since / SHAKE.for : 0;
+    plane.current.position.set(
+      g.player.x + shake * SHAKE.amount * Math.sin(since * 70),
+      g.player.y + shake * SHAKE.amount * Math.sin(since * 53 + 1),
+      0,
+    );
     // Rolls into the turn: right wing down when flying right (the velocity is already eased).
-    plane.current.rotation.y = (g.player.vx / RULES.playerSpeed) * MAX_BANK;
+    plane.current.rotation.y = (g.player.vx / RULES.playerSpeed) * MAX_BANK + shake * SHAKE.roll * Math.sin(since * 61);
     throttle.current = g.player.vy / RULES.playerSpeed;
-    // Blinks while it can't be hit.
-    plane.current.visible = g.invulnerable === 0 || Math.floor(g.invulnerable * 10) % 2 === 0;
+    // Gone once it's down; blinks while it can't be hit.
+    plane.current.visible = g.wreck === 0 && (g.invulnerable === 0 || Math.floor(g.invulnerable * 10) % 2 === 0);
     fleet.current.draw(g.enemies);
+    blasts.current.draw(g.blasts, calm);
     place(shots.current, g.shots);
     place(enemyShots.current, g.enemyShots);
     const seen = last.current;
@@ -81,6 +93,7 @@ export function Scene({ game, playing, axes, onChange }) {
       <Backdrop playing={playing} calm={calm} />
       <PlayerShip ref={plane} calm={calm} throttle={throttle} />
       <EnemyFleet ref={fleet} />
+      <Explosions ref={blasts} />
       <Swarm ref={shots} geometry={shotGeometry} color="#fde047" emissive="#facc15" max={MAX_SHOTS} />
       <Swarm ref={enemyShots} geometry={shotGeometry} color="#f472b6" emissive="#db2777" max={MAX_SHOTS} />
     </>

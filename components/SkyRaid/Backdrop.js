@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, EdgesGeometry, PlaneGeometry, Shape, ShapeGeometry } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, EdgesGeometry, PlaneGeometry, Shape, ShapeGeometry } from 'three';
 
 import { FIELD, makeRandom } from './engine';
+import { useGlowTexture } from './hooks/useGlowTexture';
 import { makeStars, wrap } from './starfield';
 
 // What lies under and around the playfield: deep space scrolling past (stars in three layers at
@@ -29,20 +30,6 @@ const NEBULA_SPEED = 0.25;
 const CALM = 0.25;
 // Where a nebula is after the sky has scrolled `scrolled`: always within the sky, wrapping.
 const nebulaY = (y, scrolled) => SKY.bottom + wrap(y - SKY.bottom - scrolled * NEBULA_SPEED, SKY.height);
-
-// A soft white dot fading to transparent: round stars and nebulae, tinted by their material.
-function makeGlowTexture() {
-  const size = 64;
-  const canvas = Object.assign(document.createElement('canvas'), { width: size, height: size });
-  const context = canvas.getContext('2d');
-  const gradient = context.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  gradient.addColorStop(0, 'rgba(255,255,255,1)');
-  gradient.addColorStop(0.35, 'rgba(255,255,255,0.55)');
-  gradient.addColorStop(1, 'rgba(255,255,255,0)');
-  context.fillStyle = gradient;
-  context.fillRect(0, 0, size, size);
-  return new CanvasTexture(canvas);
-}
 
 function makeGeometries() {
   const random = makeRandom(2026); // the same sky on every visit
@@ -82,8 +69,7 @@ function StarLayer({ ref, geometry, glow, size, z, color }) {
 
 export function Backdrop({ playing, calm }) {
   const geometries = useMemo(() => makeGeometries(), []);
-  const glow = useMemo(() => makeGlowTexture(), []);
-  useEffect(() => () => glow.dispose(), [glow]);
+  const glow = useGlowTexture();
 
   const layers = useRef([]);
   const nebulae = useRef([]);

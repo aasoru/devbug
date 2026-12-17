@@ -26,7 +26,11 @@ export const RULES = {
   spawnEvery: 1.2, // s at the start; it shortens as time goes on
   spawnEveryMin: 0.45,
   lives: 3,
-  invulnerableFor: 1.5, // s after a hit
+  invulnerableFor: 2, // s after a hit
+  blastFor: 0.6, // s an enemy's explosion lasts
+  // s from the last hit to the end: the plane blows up and the game plays on for a moment, so the
+  // end is seen, not cut short by the game over panel.
+  wreckFor: 1.2,
   maxStep: 1 / 30, // longer steps (a slow frame, a background tab) are cut, so nothing tunnels
 };
 
@@ -50,10 +54,12 @@ export function createGame(seed = Date.now()) {
     score: 0,
     lives: RULES.lives,
     invulnerable: 0,
+    wreck: 0, // s left of the player's crash; above 0 the plane is down
     player: { x: 0, y: RULES.playerY, vx: 0, vy: 0 },
     shots: [], // the player's: { x, y }
     enemyShots: [], // { x, y, vx, vy }
     enemies: [], // see makeEnemy in enemies.js
+    blasts: [], // explosions: { x, y, kind (an enemy type or 'player'), age }
     nextShot: 0,
     nextSpawn: 0.6,
   };
@@ -113,6 +119,11 @@ function prune(list, keep) {
   list.length = n;
 }
 
+// How long an explosion of `kind` lasts: the player's, as long as its crash.
+export const blastLife = (kind) => (kind === 'player' ? RULES.wreckFor : RULES.blastFor);
+
+const blowUp = (game, { x, y }, kind) => game.blasts.push({ x, y, kind, age: 0 });
+
 // Seconds until the next enemy: shorter as the game goes on, down to a floor.
 export const spawnInterval = (time) => Math.max(RULES.spawnEveryMin, RULES.spawnEvery - time * 0.01);
 
@@ -122,14 +133,23 @@ export function stepGame(game, input = {}, rawDt = 0) {
   const { random, player } = game;
   game.time += dt;
   game.invulnerable = Math.max(0, game.invulnerable - dt);
+  for (const blast of game.blasts) blast.age += dt;
 
-  movePlayer(game, input, dt);
+  // Once it's down, the plane neither moves, fires nor gets hit; the game ends when its crash does.
+  const flying = game.wreck === 0;
+  if (!flying) {
+    game.wreck = Math.max(0, game.wreck - dt);
+    if (game.wreck === 0) game.over = true;
+  }
 
-  // The player fires on its own.
-  game.nextShot -= dt;
-  if (game.nextShot <= 0) {
-    game.shots.push({ x: player.x, y: player.y + RULES.playerRadius });
-    game.nextShot += RULES.shotEvery;
+  if (flying) {
+    movePlayer(game, input, dt);
+    // The player fires on its own.
+    game.nextShot -= dt;
+    if (game.nextShot <= 0) {
+      game.shots.push({ x: player.x, y: player.y + RULES.playerRadius });
+      game.nextShot += RULES.shotEvery;
+    }
   }
 
   // Enemies come in from the top, more often and of more kinds as time goes on.
@@ -162,22 +182,30 @@ export function stepGame(game, input = {}, rawDt = 0) {
         if (enemy.hp <= 0) {
           enemy.down = true;
           game.score += points;
+          blowUp(game, enemy, enemy.type);
           break;
         }
       }
     }
   }
 
-  // The player hit by a shot or rammed by an enemy: a life goes, then a moment of safety.
-  if (game.invulnerable === 0) {
+  // The player hit by a shot or rammed by an enemy: a life goes, then a moment of safety. The
+  // last one brings the plane down.
+  if (flying && game.invulnerable === 0) {
     const shot = game.enemyShots.find((s) => touching(s, RULES.shotRadius, player, RULES.playerRadius));
     const enemy = game.enemies.find((e) => !e.down && touching(e, ENEMY_TYPES[e.type].radius, player, RULES.playerRadius));
     if (shot || enemy) {
       if (shot) shot.spent = true;
-      if (enemy) enemy.down = true;
+      if (enemy) {
+        enemy.down = true;
+        blowUp(game, enemy, enemy.type);
+      }
       game.lives -= 1;
       game.invulnerable = RULES.invulnerableFor;
-      if (game.lives <= 0) game.over = true;
+      if (game.lives <= 0) {
+        game.wreck = RULES.wreckFor;
+        blowUp(game, player, 'player');
+      }
     }
   }
 
@@ -187,5 +215,6 @@ export function stepGame(game, input = {}, rawDt = 0) {
   const outside = (o) => o.y < -HALF_H - margin || o.y > HALF_H + 2 * margin || Math.abs(o.x) > HALF_W + margin;
   prune(game.enemyShots, (s) => !s.spent && !outside(s)); // aimed shots can leave by the sides
   prune(game.enemies, (e) => !e.down && !outside(e)); // so can a diver that missed
+  prune(game.blasts, (b) => b.age < blastLife(b.kind));
   return game;
 }
