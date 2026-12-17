@@ -29,6 +29,8 @@ export function useKeyboardAxes(ref, onKey) {
     };
     const down = (e) => {
       if (AXES[e.code]) { e.preventDefault(); held.current.add(e.code); update(); return; }
+      // Enter and Space on a focused button inside (Resume, full screen) press that button.
+      if (e.target !== el && (e.key === 'Enter' || e.key === ' ')) return;
       if (key(e.key)) e.preventDefault();
     };
     const up = (e) => { if (held.current.delete(e.code)) update(); };

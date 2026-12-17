@@ -5,10 +5,11 @@ import { useFrame } from '@react-three/fiber';
 import { ConeGeometry, Object3D, SphereGeometry } from 'three';
 
 import { FIELD, RULES, stepGame } from './engine';
+import { usePointerTarget } from './hooks/usePointerTarget';
 
 const MAX_ENEMIES = 64;
 const MAX_SHOTS = 128;
-const FINGER_LEAD = 1.4; // a finger flies the plane a little above it, so it isn't hidden
+const MAX_BANK = 0.6; // rad (~35°): how far the plane rolls into a turn at full sideways speed
 
 // The player's plane: a cone for the body, a flat box for the wings, nose up the field.
 function Plane({ ref }) {
@@ -56,7 +57,7 @@ export function Scene({ game, playing, axes, onChange }) {
   const enemies = useRef(null);
   const shots = useRef(null);
   const enemyShots = useRef(null);
-  const target = useRef(null);
+  const pointer = usePointerTarget(playing);
   const last = useRef({ score: -1, lives: -1, over: false });
 
   const geometries = useMemo(() => ({
@@ -66,8 +67,14 @@ export function Scene({ game, playing, axes, onChange }) {
 
   useFrame((_, delta) => {
     const g = game.current;
-    if (playing) stepGame(g, target.current ? { target: target.current } : axes.current, delta);
+    // The last input used wins: a key drops the pointer's target (the mouse takes over again
+    // when it moves), so letting go of the key doesn't send the plane back to the mouse.
+    if (axes.current.x || axes.current.y) pointer.forget();
+    const target = pointer.target.current;
+    if (playing) stepGame(g, target ? { target } : axes.current, delta);
     plane.current.position.set(g.player.x, g.player.y, 0);
+    // Rolls into the turn: right wing down when flying right (the velocity is already eased).
+    plane.current.rotation.y = (g.player.vx / RULES.playerSpeed) * MAX_BANK;
     // Blinks while it can't be hit.
     plane.current.visible = g.invulnerable === 0 || Math.floor(g.invulnerable * 10) % 2 === 0;
     place(enemies.current, g.enemies);
@@ -80,28 +87,14 @@ export function Scene({ game, playing, axes, onChange }) {
     }
   });
 
-  const aim = (e) => {
-    const lead = e.pointerType === 'touch' ? FINGER_LEAD : 0;
-    target.current = { x: e.point.x, y: e.point.y + lead };
-  };
-
   return (
     <>
       <ambientLight intensity={0.7} />
       <directionalLight position={[3, -4, 8]} intensity={1.6} />
-      {/* The field: its ground, and an invisible surface that turns the pointer into a target. */}
+      {/* The field's ground. */}
       <mesh position={[0, 0, -0.6]}>
         <planeGeometry args={[FIELD.width, FIELD.height]} />
         <meshStandardMaterial color="#0f172a" />
-      </mesh>
-      <mesh
-        visible={false}
-        onPointerMove={(e) => { if (e.pointerType === 'mouse' || e.buttons) aim(e); }}
-        onPointerDown={aim}
-        onPointerUp={(e) => { if (e.pointerType !== 'mouse') target.current = null; }}
-        onPointerLeave={() => { target.current = null; }}
-      >
-        <planeGeometry args={[FIELD.width * 1.6, FIELD.height * 1.6]} />
       </mesh>
       <Plane ref={plane} />
       <Swarm ref={enemies} geometry={geometries.enemy} color="#f97316" emissive="#7c2d12" max={MAX_ENEMIES} />

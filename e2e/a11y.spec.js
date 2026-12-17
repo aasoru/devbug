@@ -86,6 +86,17 @@ for (const scheme of ['light', 'dark']) {
       await expectAccessible(page, 'mosaic full screen with the controls sheet open');
     });
 
+    test('sky raid in use: playing, paused, full screen', async ({ page }) => {
+      await page.goto('/sky-raid');
+      await page.getByRole('button', { name: 'Start' }).click();
+      await expectAccessible(page, 'sky raid playing');
+      await page.keyboard.press('p');
+      await expectAccessible(page, 'sky raid paused');
+      await page.getByRole('button', { name: 'Full screen' }).click();
+      await expect(page.getByRole('button', { name: 'Exit full screen' })).toBeVisible();
+      await expectAccessible(page, 'sky raid full screen');
+    });
+
     test('phone: the menu open', async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 700 });
       await page.goto('/base64');

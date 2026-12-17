@@ -18,22 +18,65 @@ describe('Sky Raid', () => {
     expect(makeRandom(7)()).toBe(makeRandom(7)());
   });
 
-  it('the player moves with the keys, no faster on diagonals, and stays on the field', () => {
+  it('with the keys the player speeds up smoothly to full speed, no faster on diagonals', () => {
+    // From the left edge and the bottom left corner: room to reach full speed before an edge.
+    const left = -FIELD.width / 2 + RULES.playerRadius;
     const game = quietGame();
+    game.player.x = left;
     stepGame(game, { x: 1 }, 1 / 60);
-    expect(game.player.x).toBeCloseTo(RULES.playerSpeed / 60, 6);
-    const before = { ...game.player };
-    stepGame(game, { x: 1, y: 1 }, 1 / 60);
-    expect(Math.hypot(game.player.x - before.x, game.player.y - before.y)).toBeCloseTo(RULES.playerSpeed / 60, 6);
+    expect(game.player.x).toBeGreaterThan(left); // it answers on the first frame…
+    expect(game.player.x - left).toBeLessThan(RULES.playerSpeed / 60 / 2); // …but doesn't jump to full speed
+    run(game, 0.5, { x: 1 });
+    expect(game.player.vx).toBeCloseTo(RULES.playerSpeed, 1);
+    const diagonal = quietGame();
+    Object.assign(diagonal.player, { x: left, y: -FIELD.height / 2 + RULES.playerRadius });
+    run(diagonal, 0.5, { x: 1, y: 1 });
+    expect(Math.hypot(diagonal.player.vx, diagonal.player.vy)).toBeCloseTo(RULES.playerSpeed, 1);
+  });
+
+  it('letting go of the keys, it glides to a stop in a moment', () => {
+    const game = quietGame();
+    run(game, 0.3, { x: 1 });
+    const x = game.player.x;
+    stepGame(game, {}, 1 / 60);
+    expect(game.player.x).toBeGreaterThan(x); // still gliding
+    run(game, 0.5);
+    expect(Math.abs(game.player.vx)).toBeLessThan(0.05);
+  });
+
+  it('it stays on the field, and leaves an edge at once', () => {
+    const game = quietGame();
     run(game, 5, { x: -1, y: -1 });
     expect(game.player.x).toBeCloseTo(-FIELD.width / 2 + RULES.playerRadius, 6);
     expect(game.player.y).toBeCloseTo(-FIELD.height / 2 + RULES.playerRadius, 6);
+    stepGame(game, { x: 1 }, 1 / 60); // no leftover push into the wall to cancel first
+    expect(game.player.x).toBeGreaterThan(-FIELD.width / 2 + RULES.playerRadius);
   });
 
-  it('with a pointer or a finger it flies to that point without overshooting', () => {
+  it('with a pointer or a finger it flies to that point and settles on it, without overshooting', () => {
     const game = quietGame();
-    run(game, 2, { target: { x: 2, y: -3 } });
-    expect(game.player).toEqual({ x: 2, y: -3 });
+    const target = { x: 2, y: -3 };
+    let furthest = -Infinity;
+    for (let i = 0; i < 120; i++) {
+      stepGame(game, { target }, 1 / 60);
+      furthest = Math.max(furthest, game.player.x);
+    }
+    expect(game.player.x).toBeCloseTo(target.x, 2);
+    expect(game.player.y).toBeCloseTo(target.y, 2);
+    expect(furthest).toBeLessThan(target.x + 0.05);
+  });
+
+  it('a pointer off the field sends it to the nearest edge, where it settles', () => {
+    const game = quietGame();
+    run(game, 2, { target: { x: 20, y: RULES.playerY } }); // the mouse far to the right of the game
+    expect(game.player.x).toBeCloseTo(FIELD.width / 2 - RULES.playerRadius, 2);
+    expect(Math.abs(game.player.vx)).toBeLessThan(0.05);
+  });
+
+  it('held keys win over a pointer resting on the field', () => {
+    const game = quietGame();
+    run(game, 0.5, { x: -1, target: { x: 4, y: RULES.playerY } });
+    expect(game.player.x).toBeLessThan(0);
   });
 
   it('it fires on its own, and its shots leave the field', () => {

@@ -9,7 +9,13 @@ const HALF_W = FIELD.width / 2;
 const HALF_H = FIELD.height / 2;
 
 export const RULES = {
-  playerSpeed: 9,
+  playerSpeed: 11,
+  // A touch of inertia so the plane glides instead of jerking: it takes on a new velocity over
+  // about this time (s). Short on purpose: a shoot 'em up needs precise dodging, not drift.
+  playerResponse: 0.08,
+  // Following a pointer, it slows down within this distance, so it settles on the point instead
+  // of stopping dead or overshooting (with playerResponse, this makes the approach ~critically damped).
+  playerArrive: 2.5,
   playerRadius: 0.45,
   playerY: -5.5,
   shotEvery: 0.18, // s
@@ -47,7 +53,7 @@ export function createGame(seed = Date.now()) {
     score: 0,
     lives: RULES.lives,
     invulnerable: 0,
-    player: { x: 0, y: RULES.playerY },
+    player: { x: 0, y: RULES.playerY, vx: 0, vy: 0 },
     shots: [], // the player's: { x, y }
     enemyShots: [], // { x, y }
     enemies: [], // { x, y, speed, fireIn }
@@ -60,26 +66,48 @@ const between = (random, [min, max]) => min + random() * (max - min);
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 const touching = (a, ra, b, rb) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 < (ra + rb) ** 2;
 
-// Moves the player. input: { x, y } axes in -1..1 (keyboard), or { target: { x, y } } (pointer,
-// finger): it flies toward that point at full speed, without overshooting.
+// The velocity the player asks for, written into `wanted` (reused: no object per frame).
+// input: { x, y } axes in -1..1 (keyboard) and/or { target: { x, y } } (pointer, finger). Held
+// keys win over a target: a mouse resting on the field must not lock the keyboard out.
+const wanted = { x: 0, y: 0 };
+function wantedVelocity(player, input) {
+  const x = input.x ?? 0;
+  const y = input.y ?? 0;
+  if (x || y || !input.target) {
+    const length = Math.max(1, Math.hypot(x, y)); // diagonals aren't faster
+    wanted.x = (x / length) * RULES.playerSpeed;
+    wanted.y = (y / length) * RULES.playerSpeed;
+    return wanted;
+  }
+  // A target off the field (the mouse outside it) counts as the nearest point on its edge, so
+  // the plane still slows down as it arrives there.
+  const r = RULES.playerRadius;
+  const dx = clamp(input.target.x, -HALF_W + r, HALF_W - r) - player.x;
+  const dy = clamp(input.target.y, -HALF_H + r, HALF_H - r) - player.y;
+  const distance = Math.hypot(dx, dy);
+  // Full speed far away, slower as it arrives (proportional to the distance left).
+  const speed = distance > 0 ? RULES.playerSpeed * Math.min(1, distance / RULES.playerArrive) / distance : 0;
+  wanted.x = dx * speed;
+  wanted.y = dy * speed;
+  return wanted;
+}
+
+// Moves the player: its velocity eases toward the wanted one (frame-rate independent), then it
+// moves and stays on the field. Against an edge, that velocity is dropped, so leaving it is
+// immediate rather than having to cancel a push into the wall first.
 function movePlayer(game, input, dt) {
   const { player } = game;
-  let dx = 0;
-  let dy = 0;
-  if (input.target) {
-    dx = input.target.x - player.x;
-    dy = input.target.y - player.y;
-    const distance = Math.hypot(dx, dy);
-    const reach = RULES.playerSpeed * dt;
-    if (distance > reach) { dx = (dx / distance) * reach; dy = (dy / distance) * reach; }
-  } else {
-    const length = Math.hypot(input.x ?? 0, input.y ?? 0) || 1; // diagonals aren't faster
-    dx = ((input.x ?? 0) / Math.max(1, length)) * RULES.playerSpeed * dt;
-    dy = ((input.y ?? 0) / Math.max(1, length)) * RULES.playerSpeed * dt;
-  }
+  const { x, y } = wantedVelocity(player, input);
+  const ease = 1 - Math.exp(-dt / RULES.playerResponse);
+  player.vx += (x - player.vx) * ease;
+  player.vy += (y - player.vy) * ease;
   const r = RULES.playerRadius;
-  player.x = clamp(player.x + dx, -HALF_W + r, HALF_W - r);
-  player.y = clamp(player.y + dy, -HALF_H + r, HALF_H - r);
+  const nx = clamp(player.x + player.vx * dt, -HALF_W + r, HALF_W - r);
+  const ny = clamp(player.y + player.vy * dt, -HALF_H + r, HALF_H - r);
+  if (nx !== player.x + player.vx * dt) player.vx = 0;
+  if (ny !== player.y + player.vy * dt) player.vy = 0;
+  player.x = nx;
+  player.y = ny;
 }
 
 // Removes, in place, the items `keep` rejects (no new arrays every frame).
