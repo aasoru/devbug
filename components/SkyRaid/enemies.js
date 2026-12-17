@@ -3,7 +3,8 @@
 // Each type plays differently on purpose, so a wave is something to read, not only to dodge:
 //   dart   — fast and straight, rarely fires: the bread and butter
 //   weaver — swings from side to side: hard to line up
-//   diver  — comes in slowly, then dives at where the player was: move!
+//   diver  — comes in slowly, then chases the player for a while: slower than the plane and
+//            turning only so fast, so a sharp break shakes it off
 //   heavy  — slow and tough, fires at the player: take it down before it fills the screen
 
 export const ENEMY_TYPES = {
@@ -14,7 +15,10 @@ export const ENEMY_TYPES = {
 };
 
 const WEAVE = { amplitude: 1.6, frequency: 1.8 }; // world units, rad/s
-const DIVE = { at: 2.5, speed: 7.5 }; // starts its dive below this y; then flies straight at this speed
+// A diver starts chasing below `at`, at `speed` (well under the player's), turning at most `turn`
+// rad/s toward it, for `chase` seconds; then it flies on straight and leaves (it doesn't circle the
+// field for ever).
+const DIVE = { at: 2.5, speed: 6.5, turn: 1.8, chase: 3 };
 export const ENEMY_SHOT_SPEED = 6;
 export const HIT_FLASH = 0.12; // s a tough enemy shows it was hit without going down
 
@@ -50,6 +54,7 @@ export function makeEnemy(type, random, halfW, halfH) {
     hp,
     flash: 0,
     diving: false,
+    chase: 0, // s a diving diver still chases the player
     fireIn: fireEvery ? between(random, fireEvery) : Infinity,
   };
 }
@@ -62,17 +67,32 @@ export function moveEnemy(enemy, player, dt) {
     const phase = enemy.age * WEAVE.frequency;
     enemy.x = enemy.centre + WEAVE.amplitude * Math.sin(phase);
     enemy.vx = WEAVE.amplitude * WEAVE.frequency * Math.cos(phase); // so the scene can bank it into the swing
-  } else if (enemy.type === 'diver' && !enemy.diving && enemy.y < DIVE.at) {
-    // Locks onto where the player is at this moment and commits: a dodge always works.
-    const dx = player.x - enemy.x;
-    const dy = player.y - enemy.y;
-    const length = Math.hypot(dx, dy) || 1;
-    enemy.vx = (dx / length) * DIVE.speed;
-    enemy.vy = (dy / length) * DIVE.speed;
-    enemy.diving = true;
+  } else if (enemy.type === 'diver') {
+    if (!enemy.diving && enemy.y < DIVE.at) {
+      enemy.diving = true;
+      enemy.chase = DIVE.chase;
+      const heading = Math.atan2(player.y - enemy.y, player.x - enemy.x); // starts at the player
+      enemy.vx = Math.cos(heading) * DIVE.speed;
+      enemy.vy = Math.sin(heading) * DIVE.speed;
+    } else if (enemy.diving && enemy.chase > 0) {
+      enemy.chase -= dt;
+      steer(enemy, player, DIVE.turn * dt);
+    }
   }
   if (enemy.type !== 'weaver') enemy.x += enemy.vx * dt;
   enemy.y += enemy.vy * dt;
+}
+
+// Turns an enemy's velocity toward `player` by at most `maxTurn` radians, keeping its speed.
+function steer(enemy, player, maxTurn) {
+  const heading = Math.atan2(enemy.vy, enemy.vx);
+  const wanted = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+  // The difference wrapped to -π..π, so it turns the short way round.
+  const difference = Math.atan2(Math.sin(wanted - heading), Math.cos(wanted - heading));
+  const turned = heading + Math.max(-maxTurn, Math.min(maxTurn, difference));
+  const speed = Math.hypot(enemy.vx, enemy.vy);
+  enemy.vx = Math.cos(turned) * speed;
+  enemy.vy = Math.sin(turned) * speed;
 }
 
 // Counts down an enemy's fire timer by dt; when it runs out with the enemy on a field `halfH`

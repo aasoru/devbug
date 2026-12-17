@@ -52,16 +52,34 @@ describe('Sky Raid enemies', () => {
     expect(right + ENEMY_TYPES.weaver.radius).toBeLessThanOrEqual(HALF_W + 1e-9);
   });
 
-  it('a diver comes in slowly, then dives at where the player was, and keeps that line', () => {
+  it('a diver comes in slowly, then chases the player: slower than the plane, turning only so fast', () => {
     const enemy = makeEnemy('diver', fixed(0.5), HALF_W, HALF_H);
     const slow = Math.abs(enemy.vy);
     const target = { x: 3, y: RULES.playerY };
     while (!enemy.diving) moveEnemy(enemy, target, 1 / 60);
     const speed = Math.hypot(enemy.vx, enemy.vy);
     expect(speed).toBeGreaterThan(3 * slow);
-    expect(enemy.vx).toBeGreaterThan(0); // toward the player, who was to the right
+    expect(speed).toBeLessThan(RULES.playerSpeed * 0.7); // the player can always outrun it
+    expect(enemy.vx).toBeGreaterThan(0); // toward the player, who is to the right
+
+    // The player breaks hard left: the diver turns after it, gradually, keeping its speed.
+    const heading = () => Math.atan2(enemy.vy, enemy.vx);
+    const before = heading();
+    const dodge = { x: -4, y: RULES.playerY };
+    moveEnemy(enemy, dodge, 1 / 60);
+    expect(Math.abs(heading() - before)).toBeLessThan(0.05); // no snapping round
+    move(enemy, dodge, 0.4);
+    expect(enemy.vx).toBeLessThan(0); // now heading left, after the player
+    expect(Math.hypot(enemy.vx, enemy.vy)).toBeCloseTo(speed, 6);
+  });
+
+  it('a diver gives up the chase after a while and flies on straight', () => {
+    const enemy = makeEnemy('diver', fixed(0.5), HALF_W, HALF_H);
+    const near = { x: 0, y: RULES.playerY };
+    while (!enemy.diving) moveEnemy(enemy, near, 1 / 60);
+    move(enemy, near, 3.1);
     const { vx, vy } = enemy;
-    move(enemy, { x: -4, y: RULES.playerY }, 0.3); // the player dodges: the diver doesn't follow
+    move(enemy, { x: 4, y: 6 }, 0.5); // wherever the player goes now
     expect(enemy.vx).toBe(vx);
     expect(enemy.vy).toBe(vy);
   });
