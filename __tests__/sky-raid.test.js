@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { createGame, FIELD, makeRandom, RULES, stepGame } from '@/components/SkyRaid/engine';
+import { createGame, FIELD, makeRandom, RULES, spawnInterval, stepGame } from '@/components/SkyRaid/engine';
+import { ENEMY_TYPES, makeEnemy } from '@/components/SkyRaid/enemies';
 
 // Runs the game for `seconds` at 60 steps a second with the same input.
 const run = (game, seconds, input = {}) => {
@@ -8,6 +9,8 @@ const run = (game, seconds, input = {}) => {
 };
 // A game with nothing coming: no spawns, so a test only sees what it sets up.
 const quietGame = () => Object.assign(createGame(1), { nextSpawn: Infinity });
+// A dart standing still at x, y (it may fire if fireIn is given).
+const dart = (x, y, fireIn = Infinity) => ({ ...makeEnemy('dart', () => 0.5, FIELD.width / 2, FIELD.height / 2), x, y, vy: 0, fireIn });
 
 describe('Sky Raid', () => {
   it('the same seed plays the same game', () => {
@@ -92,24 +95,21 @@ describe('Sky Raid', () => {
   it('a shot that hits an enemy downs it and scores', () => {
     const game = quietGame();
     game.nextShot = Infinity;
-    game.enemies.push({ x: 0, y: 2, speed: 0, fireIn: Infinity });
+    game.enemies.push(dart(0, 2));
     game.shots.push({ x: 0, y: 1 });
     run(game, 0.5);
     expect(game.enemies).toHaveLength(0);
-    expect(game.score).toBe(RULES.pointsPerEnemy);
+    expect(game.score).toBe(ENEMY_TYPES.dart.points);
   });
 
   it('enemies come in from the top, more often as time goes on, and fire downwards', () => {
     const early = run(createGame(3), 5);
-    const late = Object.assign(createGame(3), { time: 70 });
-    run(late, 5);
     expect(early.enemies.length).toBeGreaterThan(0);
-    // Spawns counted by score + those still flying (the player stands still and fires).
-    const spawned = (g) => g.score / RULES.pointsPerEnemy + g.enemies.length;
-    expect(spawned(late)).toBeGreaterThan(spawned(early));
+    expect(spawnInterval(70)).toBeLessThan(spawnInterval(0));
+    expect(spawnInterval(10_000)).toBe(RULES.spawnEveryMin);
     const shooter = quietGame();
     shooter.nextShot = Infinity;
-    shooter.enemies.push({ x: 3, y: 5, speed: 0, fireIn: 0.1 });
+    shooter.enemies.push(dart(3, 5, 0.1));
     run(shooter, 0.3);
     expect(shooter.enemyShots).toHaveLength(1);
     expect(shooter.enemyShots[0].y).toBeLessThan(5);
@@ -118,7 +118,7 @@ describe('Sky Raid', () => {
   it('a hit costs a life, then the player is safe for a moment', () => {
     const game = quietGame();
     game.nextShot = Infinity;
-    game.enemyShots.push({ x: 0, y: RULES.playerY + 0.3 }, { x: 0, y: RULES.playerY + 0.5 });
+    game.enemyShots.push({ x: 0, y: RULES.playerY + 0.3, vx: 0, vy: -6 }, { x: 0, y: RULES.playerY + 0.5, vx: 0, vy: -6 });
     stepGame(game, {}, 1 / 60);
     expect(game.lives).toBe(RULES.lives - 1);
     expect(game.invulnerable).toBeGreaterThan(0);
@@ -129,7 +129,7 @@ describe('Sky Raid', () => {
   it('ramming an enemy also costs a life, and the enemy goes', () => {
     const game = quietGame();
     game.nextShot = Infinity;
-    game.enemies.push({ x: 0, y: RULES.playerY, speed: 0, fireIn: Infinity });
+    game.enemies.push(dart(0, RULES.playerY));
     stepGame(game, {}, 1 / 60);
     expect(game.lives).toBe(RULES.lives - 1);
     expect(game.enemies).toHaveLength(0);
@@ -139,7 +139,7 @@ describe('Sky Raid', () => {
     const game = quietGame();
     game.nextShot = Infinity;
     game.lives = 1;
-    game.enemyShots.push({ x: 0, y: RULES.playerY });
+    game.enemyShots.push({ x: 0, y: RULES.playerY, vx: 0, vy: -6 });
     stepGame(game, {}, 1 / 60);
     expect(game.over).toBe(true);
     const time = game.time;
@@ -151,10 +151,10 @@ describe('Sky Raid', () => {
   it('a long frame is cut short, so nothing jumps through anything', () => {
     const game = quietGame();
     game.nextShot = Infinity;
-    game.enemies.push({ x: 0, y: 2, speed: 0, fireIn: Infinity });
+    game.enemies.push(dart(0, 2));
     game.shots.push({ x: 0, y: 0.5 });
     for (let i = 0; i < 10; i++) stepGame(game, {}, 2); // e.g. back from a background tab
-    expect(game.score).toBe(RULES.pointsPerEnemy);
+    expect(game.score).toBe(ENEMY_TYPES.dart.points);
     expect(game.time).toBeCloseTo(10 * RULES.maxStep, 6);
   });
 });

@@ -1,8 +1,10 @@
 // Sky Raid's rules, without React or 3D: a playfield in world units, the player's plane, its
-// shots, the enemies and theirs. stepGame advances it by dt seconds; the scene only draws it.
+// shots, the enemies (their types live in enemies.js) and theirs. stepGame advances it by dt seconds; the scene only draws it.
 // The game is mutated in place (it steps 60 times a second; new objects every frame would only
 // feed the garbage collector), and randomness comes from a seeded generator, so a game can be
 // replayed exactly in tests.
+
+import { enemyFire, ENEMY_TYPES, HIT_FLASH, makeEnemy, moveEnemy, pickType } from './enemies';
 
 export const FIELD = { width: 10, height: 14 }; // x: -5..5, y: -7 (bottom) .. 7 (top)
 const HALF_W = FIELD.width / 2;
@@ -21,15 +23,10 @@ export const RULES = {
   shotEvery: 0.18, // s
   shotSpeed: 16,
   shotRadius: 0.12,
-  enemyRadius: 0.5,
-  enemySpeed: [2.2, 3.6], // min, max
-  enemyFireEvery: [1.4, 2.8], // s, min, max
-  enemyShotSpeed: 6,
   spawnEvery: 1.2, // s at the start; it shortens as time goes on
   spawnEveryMin: 0.45,
   lives: 3,
   invulnerableFor: 1.5, // s after a hit
-  pointsPerEnemy: 100,
   maxStep: 1 / 30, // longer steps (a slow frame, a background tab) are cut, so nothing tunnels
 };
 
@@ -55,14 +52,13 @@ export function createGame(seed = Date.now()) {
     invulnerable: 0,
     player: { x: 0, y: RULES.playerY, vx: 0, vy: 0 },
     shots: [], // the player's: { x, y }
-    enemyShots: [], // { x, y }
-    enemies: [], // { x, y, speed, fireIn }
+    enemyShots: [], // { x, y, vx, vy }
+    enemies: [], // see makeEnemy in enemies.js
     nextShot: 0,
     nextSpawn: 0.6,
   };
 }
 
-const between = (random, [min, max]) => min + random() * (max - min);
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 const touching = (a, ra, b, rb) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 < (ra + rb) ** 2;
 
@@ -117,6 +113,9 @@ function prune(list, keep) {
   list.length = n;
 }
 
+// Seconds until the next enemy: shorter as the game goes on, down to a floor.
+export const spawnInterval = (time) => Math.max(RULES.spawnEveryMin, RULES.spawnEvery - time * 0.01);
+
 export function stepGame(game, input = {}, rawDt = 0) {
   if (game.over) return game;
   const dt = Math.min(rawDt, RULES.maxStep);
@@ -133,38 +132,38 @@ export function stepGame(game, input = {}, rawDt = 0) {
     game.nextShot += RULES.shotEvery;
   }
 
-  // Enemies come in from the top, more often as time goes on.
+  // Enemies come in from the top, more often and of more kinds as time goes on.
   game.nextSpawn -= dt;
   if (game.nextSpawn <= 0) {
-    const r = RULES.enemyRadius;
-    game.enemies.push({
-      x: -HALF_W + r + random() * (FIELD.width - 2 * r),
-      y: HALF_H + r,
-      speed: between(random, RULES.enemySpeed),
-      fireIn: between(random, RULES.enemyFireEvery),
-    });
-    game.nextSpawn += Math.max(RULES.spawnEveryMin, RULES.spawnEvery - game.time * 0.01);
+    game.enemies.push(makeEnemy(pickType(game.time, random), random, HALF_W, HALF_H));
+    game.nextSpawn += spawnInterval(game.time);
   }
 
   for (const shot of game.shots) shot.y += RULES.shotSpeed * dt;
-  for (const shot of game.enemyShots) shot.y -= RULES.enemyShotSpeed * dt;
+  for (const shot of game.enemyShots) {
+    shot.x += shot.vx * dt;
+    shot.y += shot.vy * dt;
+  }
   for (const enemy of game.enemies) {
-    enemy.y -= enemy.speed * dt;
-    enemy.fireIn -= dt;
-    if (enemy.fireIn <= 0 && enemy.y < HALF_H) {
-      game.enemyShots.push({ x: enemy.x, y: enemy.y - RULES.enemyRadius });
-      enemy.fireIn += between(random, RULES.enemyFireEvery);
-    }
+    moveEnemy(enemy, player, dt);
+    const shot = enemyFire(enemy, player, dt, random, HALF_H);
+    if (shot) game.enemyShots.push(shot);
   }
 
-  // Shots against enemies: both go, and it scores.
+  // Shots against enemies: the shot goes; the enemy loses a point of toughness, and at none it
+  // goes down and scores. A tough one that takes the hit flashes, so the hit doesn't look missed.
   for (const enemy of game.enemies) {
+    const { radius, points } = ENEMY_TYPES[enemy.type];
     for (const shot of game.shots) {
-      if (!shot.spent && touching(shot, RULES.shotRadius, enemy, RULES.enemyRadius)) {
+      if (!shot.spent && touching(shot, RULES.shotRadius, enemy, radius)) {
         shot.spent = true;
-        enemy.down = true;
-        game.score += RULES.pointsPerEnemy;
-        break;
+        enemy.hp -= 1;
+        enemy.flash = HIT_FLASH;
+        if (enemy.hp <= 0) {
+          enemy.down = true;
+          game.score += points;
+          break;
+        }
       }
     }
   }
@@ -172,7 +171,7 @@ export function stepGame(game, input = {}, rawDt = 0) {
   // The player hit by a shot or rammed by an enemy: a life goes, then a moment of safety.
   if (game.invulnerable === 0) {
     const shot = game.enemyShots.find((s) => touching(s, RULES.shotRadius, player, RULES.playerRadius));
-    const enemy = game.enemies.find((e) => !e.down && touching(e, RULES.enemyRadius, player, RULES.playerRadius));
+    const enemy = game.enemies.find((e) => !e.down && touching(e, ENEMY_TYPES[e.type].radius, player, RULES.playerRadius));
     if (shot || enemy) {
       if (shot) shot.spent = true;
       if (enemy) enemy.down = true;
@@ -185,7 +184,8 @@ export function stepGame(game, input = {}, rawDt = 0) {
   // Off the field, spent or shot down: gone.
   const margin = 1;
   prune(game.shots, (s) => !s.spent && s.y < HALF_H + margin);
-  prune(game.enemyShots, (s) => !s.spent && s.y > -HALF_H - margin);
-  prune(game.enemies, (e) => !e.down && e.y > -HALF_H - margin);
+  const outside = (o) => o.y < -HALF_H - margin || o.y > HALF_H + 2 * margin || Math.abs(o.x) > HALF_W + margin;
+  prune(game.enemyShots, (s) => !s.spent && !outside(s)); // aimed shots can leave by the sides
+  prune(game.enemies, (e) => !e.down && !outside(e)); // so can a diver that missed
   return game;
 }

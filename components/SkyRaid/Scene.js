@@ -2,19 +2,19 @@
 
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { ConeGeometry, Object3D, SphereGeometry } from 'three';
+import { Object3D, SphereGeometry } from 'three';
 
 import { Backdrop } from './Backdrop';
+import { EnemyFleet } from './EnemyFleet';
 import { RULES, stepGame } from './engine';
 import { usePointerTarget } from './hooks/usePointerTarget';
 import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion';
 import { PlayerShip } from './models/PlayerShip';
 
-const MAX_ENEMIES = 64;
 const MAX_SHOTS = 128;
 const MAX_BANK = 0.6; // rad (~35°): how far the plane rolls into a turn at full sideways speed
 
-// Every enemy (or shot) is one instance of a single mesh: one draw, whatever their number, and
+// Every shot is one instance of a single mesh: one draw, whatever their number, and
 // no React work per frame — their positions are written straight into the instance matrices.
 function Swarm({ ref, geometry, color, emissive, max }) {
   return (
@@ -42,17 +42,14 @@ const place = (mesh, items, z = 0) => {
 export function Scene({ game, playing, axes, onChange }) {
   const plane = useRef(null);
   const throttle = useRef(0); // the plane's speed up the field, -1..1: the jets follow it
-  const enemies = useRef(null);
+  const fleet = useRef(null);
   const shots = useRef(null);
   const enemyShots = useRef(null);
   const pointer = usePointerTarget(playing);
   const calm = usePrefersReducedMotion();
   const last = useRef({ score: -1, lives: -1, over: false });
 
-  const geometries = useMemo(() => ({
-    enemy: new ConeGeometry(0.42, 0.9, 10).rotateZ(Math.PI), // nose down the field
-    shot: new SphereGeometry(RULES.shotRadius, 8, 8),
-  }), []);
+  const shotGeometry = useMemo(() => new SphereGeometry(RULES.shotRadius, 8, 8), []);
 
   useFrame((_, delta) => {
     const g = game.current;
@@ -67,7 +64,7 @@ export function Scene({ game, playing, axes, onChange }) {
     throttle.current = g.player.vy / RULES.playerSpeed;
     // Blinks while it can't be hit.
     plane.current.visible = g.invulnerable === 0 || Math.floor(g.invulnerable * 10) % 2 === 0;
-    place(enemies.current, g.enemies);
+    fleet.current.draw(g.enemies);
     place(shots.current, g.shots);
     place(enemyShots.current, g.enemyShots);
     const seen = last.current;
@@ -83,9 +80,9 @@ export function Scene({ game, playing, axes, onChange }) {
       <directionalLight position={[3, -4, 8]} intensity={1.6} />
       <Backdrop playing={playing} calm={calm} />
       <PlayerShip ref={plane} calm={calm} throttle={throttle} />
-      <Swarm ref={enemies} geometry={geometries.enemy} color="#f97316" emissive="#7c2d12" max={MAX_ENEMIES} />
-      <Swarm ref={shots} geometry={geometries.shot} color="#fde047" emissive="#facc15" max={MAX_SHOTS} />
-      <Swarm ref={enemyShots} geometry={geometries.shot} color="#f472b6" emissive="#db2777" max={MAX_SHOTS} />
+      <EnemyFleet ref={fleet} />
+      <Swarm ref={shots} geometry={shotGeometry} color="#fde047" emissive="#facc15" max={MAX_SHOTS} />
+      <Swarm ref={enemyShots} geometry={shotGeometry} color="#f472b6" emissive="#db2777" max={MAX_SHOTS} />
     </>
   );
 }
