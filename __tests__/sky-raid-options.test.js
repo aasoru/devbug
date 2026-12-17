@@ -1,0 +1,88 @@
+import { describe, it, expect } from 'vitest';
+import { LANGUAGES, messageKeys, translator } from '@/components/SkyRaid/i18n';
+import { keyAction } from '@/components/SkyRaid/keys';
+import { defaultLanguage, readSettings } from '@/components/SkyRaid/settings';
+import { soundFor, SOUNDS } from '@/components/SkyRaid/sounds';
+import { ENEMY_TYPES } from '@/components/SkyRaid/enemies';
+
+describe('Sky Raid texts', () => {
+  it('every language has every text', () => {
+    for (const language of Object.keys(LANGUAGES)) expect(messageKeys(language).sort()).toEqual(messageKeys('en').sort());
+  });
+
+  it('shows numbers and plurals in each language', () => {
+    expect(translator('en')('lives', 1)).toBe('1 life');
+    expect(translator('en')('lives', 3)).toBe('3 lives');
+    expect(translator('es')('lives', 1)).toBe('1 vida');
+    expect(translator('es')('score', 250)).toBe('Puntos 250');
+    expect(translator('es')('intro', false)).toMatch(/Mantén Espacio/);
+  });
+
+  it('an unknown language falls back to English', () => {
+    expect(translator('fr')('start')).toBe('Start');
+  });
+});
+
+describe('Sky Raid settings', () => {
+  it("starts in the browser's language if the game speaks it, else English", () => {
+    expect(defaultLanguage(['es-ES', 'en'])).toBe('es');
+    expect(defaultLanguage(['ca', 'es'])).toBe('es'); // the first one it speaks
+    expect(defaultLanguage(['fr-FR'])).toBe('en');
+    expect(defaultLanguage([])).toBe('en');
+  });
+
+  it('reads back what was saved; anything missing or broken takes its default', () => {
+    expect(readSettings(null, ['es'])).toEqual({ language: 'es', autoFire: true, sound: true });
+    expect(readSettings('{"language":"en","autoFire":false,"sound":false}', ['es'])).toEqual({ language: 'en', autoFire: false, sound: false });
+    expect(readSettings('{"language":"xx","autoFire":"no"}', ['en'])).toEqual({ language: 'en', autoFire: true, sound: true });
+    expect(readSettings('not json', ['en'])).toEqual({ language: 'en', autoFire: true, sound: true });
+    expect(readSettings('42', ['en'])).toEqual({ language: 'en', autoFire: true, sound: true });
+  });
+});
+
+describe('Sky Raid sounds', () => {
+  it('every event of the engine has a sound, short and quiet', () => {
+    const events = [{ type: 'shot' }, { type: 'armor' }, { type: 'hit' }, { type: 'blast', kind: 'player' },
+      ...Object.keys(ENEMY_TYPES).map((kind) => ({ type: 'blast', kind }))];
+    for (const event of events) {
+      const layers = SOUNDS[soundFor(event)];
+      expect(layers, JSON.stringify(event)).toBeDefined();
+      for (const layer of layers) {
+        expect(layer.duration).toBeLessThanOrEqual(1.5);
+        expect(layer.volume).toBeGreaterThan(0);
+        expect(layer.volume).toBeLessThanOrEqual(0.5);
+        expect(Math.min(layer.from, layer.to)).toBeGreaterThan(0); // exponential ramps need > 0
+      }
+    }
+    expect(soundFor({ type: 'blast', kind: 'heavy' })).toBe('bigBlast');
+    expect(soundFor({ type: 'blast', kind: 'player' })).toBe('crash');
+  });
+});
+
+describe('Sky Raid keys', () => {
+  const at = (phase, settingsOpen = false) => ({ phase, settingsOpen });
+
+  it('Enter or Space starts from the menu or the end, and resumes a pause', () => {
+    expect(keyAction('Enter', at('menu'))).toBe('start');
+    expect(keyAction(' ', at('over'))).toBe('start');
+    expect(keyAction('Enter', at('paused'))).toBe('resume');
+    expect(keyAction(' ', at('playing'))).toBeNull(); // Space fires while playing
+  });
+
+  it('P or Esc pauses and resumes', () => {
+    expect(keyAction('p', at('playing'))).toBe('pause');
+    expect(keyAction('Escape', at('paused'))).toBe('resume');
+    expect(keyAction('Escape', at('menu'))).toBeNull();
+  });
+
+  it('F and M switch auto fire and the sound', () => {
+    expect(keyAction('f', at('playing'))).toBe('toggleAutoFire');
+    expect(keyAction('M', at('menu'))).toBe('toggleSound');
+  });
+
+  it('with the settings open only Esc does something: it closes them', () => {
+    expect(keyAction('Escape', at('paused', true))).toBe('closeSettings');
+    expect(keyAction('Enter', at('menu', true))).toBeNull();
+    expect(keyAction('f', at('menu', true))).toBeNull();
+  });
+});

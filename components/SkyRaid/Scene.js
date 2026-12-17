@@ -39,10 +39,13 @@ const place = (mesh, items, z = 0) => {
   mesh.instanceMatrix.needsUpdate = true;
 };
 
+// What the game is told each frame (one object, reused).
+const input = { x: 0, y: 0, target: null, fire: false };
+
 // The playfield, drawn from the game state every frame. While `playing`, it also steps the game
-// with the keyboard axes or the pointer's target, and reports score / lives / end (onChange)
-// only when they change.
-export function Scene({ game, playing, axes, onChange }) {
+// with the keys (`keys`: { x, y, fire }) or the pointer, firing on its own if `autoFire`; plays
+// the step's sounds (sound.play) and reports score / lives / end (onChange) only when they change.
+export function Scene({ game, playing, keys, autoFire, sound, onChange }) {
   const plane = useRef(null);
   const throttle = useRef(0); // the plane's speed up the field, -1..1: the jets follow it
   const fleet = useRef(null);
@@ -59,9 +62,15 @@ export function Scene({ game, playing, axes, onChange }) {
     const g = game.current;
     // The last input used wins: a key drops the pointer's target (the mouse takes over again
     // when it moves), so letting go of the key doesn't send the plane back to the mouse.
-    if (axes.current.x || axes.current.y) pointer.forget();
-    const target = pointer.target.current;
-    if (playing) stepGame(g, target ? { target } : axes.current, delta);
+    if (keys.current.x || keys.current.y) pointer.forget();
+    if (playing) {
+      input.x = keys.current.x;
+      input.y = keys.current.y;
+      input.target = pointer.target.current;
+      input.fire = autoFire || keys.current.fire || pointer.pressed.current;
+      stepGame(g, input, delta);
+      for (const event of g.events) sound.play(event);
+    }
     // Shaken for a moment after a hit (not with reduced motion: the blinking already says it).
     const since = RULES.invulnerableFor - g.invulnerable;
     const shake = !calm && g.invulnerable > 0 && since < SHAKE.for ? 1 - since / SHAKE.for : 0;

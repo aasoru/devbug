@@ -3,6 +3,7 @@
 // The game is mutated in place (it steps 60 times a second; new objects every frame would only
 // feed the garbage collector), and randomness comes from a seeded generator, so a game can be
 // replayed exactly in tests.
+// Each step also lists what happened in it (game.events: shots, blasts, hits) for the sound.
 
 import { enemyFire, ENEMY_TYPES, HIT_FLASH, makeEnemy, moveEnemy, pickType } from './enemies';
 
@@ -60,6 +61,7 @@ export function createGame(seed = Date.now()) {
     enemyShots: [], // { x, y, vx, vy }
     enemies: [], // see makeEnemy in enemies.js
     blasts: [], // explosions: { x, y, kind (an enemy type or 'player'), age }
+    events: [], // what happened in the last step: { type: 'shot' | 'armor' | 'hit' | 'blast', kind? }
     nextShot: 0,
     nextSpawn: 0.6,
   };
@@ -122,12 +124,18 @@ function prune(list, keep) {
 // How long an explosion of `kind` lasts: the player's, as long as its crash.
 export const blastLife = (kind) => (kind === 'player' ? RULES.wreckFor : RULES.blastFor);
 
-const blowUp = (game, { x, y }, kind) => game.blasts.push({ x, y, kind, age: 0 });
+function blowUp(game, { x, y }, kind) {
+  game.blasts.push({ x, y, kind, age: 0 });
+  game.events.push({ type: 'blast', kind });
+}
 
 // Seconds until the next enemy: shorter as the game goes on, down to a floor.
 export const spawnInterval = (time) => Math.max(RULES.spawnEveryMin, RULES.spawnEvery - time * 0.01);
 
+// input: { x, y } keyboard axes and/or { target } (see wantedVelocity), and fire: whether the
+// plane is firing (auto fire, or a fire key / button held).
 export function stepGame(game, input = {}, rawDt = 0) {
+  game.events.length = 0;
   if (game.over) return game;
   const dt = Math.min(rawDt, RULES.maxStep);
   const { random, player } = game;
@@ -144,11 +152,14 @@ export function stepGame(game, input = {}, rawDt = 0) {
 
   if (flying) {
     movePlayer(game, input, dt);
-    // The player fires on its own.
+    // Firing, a shot every shotEvery. Not firing, the gun stays ready: pressing fire shoots at once.
     game.nextShot -= dt;
-    if (game.nextShot <= 0) {
+    if (input.fire && game.nextShot <= 0) {
       game.shots.push({ x: player.x, y: player.y + RULES.playerRadius });
+      game.events.push({ type: 'shot' });
       game.nextShot += RULES.shotEvery;
+    } else if (game.nextShot < 0) {
+      game.nextShot = 0;
     }
   }
 
@@ -185,6 +196,7 @@ export function stepGame(game, input = {}, rawDt = 0) {
           blowUp(game, enemy, enemy.type);
           break;
         }
+        game.events.push({ type: 'armor' });
       }
     }
   }
@@ -205,6 +217,8 @@ export function stepGame(game, input = {}, rawDt = 0) {
       if (game.lives <= 0) {
         game.wreck = RULES.wreckFor;
         blowUp(game, player, 'player');
+      } else {
+        game.events.push({ type: 'hit' });
       }
     }
   }

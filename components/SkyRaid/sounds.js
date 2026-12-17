@@ -1,0 +1,30 @@
+// Sky Raid's sound effects as recipes, without the browser: each is one or more layers the Web
+// Audio API plays at once (hooks/useSoundEffects). No audio files: like the models, made in code.
+// A layer is a tone (wave) gliding from one pitch to another, or noise through a low-pass filter
+// whose cutoff glides (explosions), fading out over `duration` seconds. Volumes are kept low: a
+// shot plays several times a second.
+
+export const SOUNDS = {
+  shot: [{ wave: 'square', from: 1400, to: 600, duration: 0.07, volume: 0.035 }],
+  armor: [{ wave: 'square', from: 320, to: 200, duration: 0.06, volume: 0.07 }], // a tough enemy hit, still flying
+  hit: [ // the player loses a life
+    { wave: 'sawtooth', from: 520, to: 80, duration: 0.4, volume: 0.1 },
+    { wave: 'noise', from: 3000, to: 300, duration: 0.25, volume: 0.15 },
+  ],
+  blast: [{ wave: 'noise', from: 2400, to: 160, duration: 0.35, volume: 0.22 }],
+  bigBlast: [ // a heavy goes down
+    { wave: 'noise', from: 1800, to: 90, duration: 0.7, volume: 0.3 },
+    { wave: 'sine', from: 110, to: 35, duration: 0.6, volume: 0.35 },
+  ],
+  crash: [ // the player's plane goes down
+    { wave: 'noise', from: 2000, to: 60, duration: 1.2, volume: 0.32 },
+    { wave: 'sine', from: 140, to: 30, duration: 1.1, volume: 0.4 },
+  ],
+};
+
+// The sound for one of the engine's events (game.events).
+export function soundFor(event) {
+  if (event.type !== 'blast') return event.type;
+  if (event.kind === 'player') return 'crash';
+  return event.kind === 'heavy' ? 'bigBlast' : 'blast';
+}

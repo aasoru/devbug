@@ -8,12 +8,13 @@ const AXES = {
   ArrowUp: ['y', 1], KeyW: ['y', 1],
   ArrowDown: ['y', -1], KeyS: ['y', -1],
 };
+const FIRE = 'Space';
 
-// Keyboard control while `ref`'s element has focus: arrows / WASD as axes in -1..1 (read every
-// frame from the returned ref, no re-render), and onKey for the rest (start, pause). Keys the
-// game uses don't scroll the page.
-export function useKeyboardAxes(ref, onKey) {
-  const axes = useRef({ x: 0, y: 0 });
+// Keyboard control while `ref`'s element has focus: arrows / WASD as axes in -1..1 and Space held
+// as fire, read every frame from the returned ref ({ x, y, fire }, no re-render); onKey for the
+// rest (start, pause, settings). Keys the game uses don't scroll the page.
+export function useKeyboardControls(ref, onKey) {
+  const controls = useRef({ x: 0, y: 0, fire: false });
   const held = useRef(new Set());
   const key = useEffectEvent(onKey);
 
@@ -21,16 +22,19 @@ export function useKeyboardAxes(ref, onKey) {
     const el = ref.current;
     if (!el) return;
     const update = () => {
-      axes.current = { x: 0, y: 0 };
+      const next = { x: 0, y: 0, fire: held.current.has(FIRE) };
       for (const code of held.current) {
+        if (!AXES[code]) continue;
         const [axis, sign] = AXES[code];
-        axes.current[axis] = Math.max(-1, Math.min(1, axes.current[axis] + sign));
+        next[axis] = Math.max(-1, Math.min(1, next[axis] + sign));
       }
+      controls.current = next;
     };
     const down = (e) => {
       if (AXES[e.code]) { e.preventDefault(); held.current.add(e.code); update(); return; }
-      // Enter and Space on a focused button inside (Resume, full screen) press that button.
+      // Enter and Space on a focused button inside (Resume, full screen…) press that button.
       if (e.target !== el && (e.key === 'Enter' || e.key === ' ')) return;
+      if (e.code === FIRE) { held.current.add(FIRE); update(); e.preventDefault(); }
       if (key(e.key)) e.preventDefault();
     };
     const up = (e) => { if (held.current.delete(e.code)) update(); };
@@ -45,5 +49,5 @@ export function useKeyboardAxes(ref, onKey) {
     };
   }, [ref]);
 
-  return axes;
+  return controls;
 }

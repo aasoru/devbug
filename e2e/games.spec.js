@@ -76,6 +76,52 @@ test.describe('Sky Raid', () => {
     await expect(page.getByText('Paused')).toBeVisible();
   });
 
+  test('settings: language (remembered, and set on the game for screen readers), auto fire; Esc closes them', async ({ page }) => {
+    await page.goto('/sky-raid');
+    await page.getByRole('button', { name: 'Settings' }).click();
+    const language = page.getByRole('combobox', { name: 'Language' });
+    await expect(language).toBeFocused(); // focus moves into the settings
+    await language.selectOption('es');
+    await expect(page.getByRole('heading', { name: 'Configuración' })).toBeVisible();
+    await expect(game(page)).toHaveAttribute('lang', 'es');
+
+    const autoFire = page.getByRole('switch', { name: 'Disparo automático' });
+    await expect(autoFire).toHaveAttribute('aria-checked', 'true');
+    await autoFire.click();
+    await expect(autoFire).toHaveAttribute('aria-checked', 'false');
+
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: 'Configuración' })).toBeFocused(); // focus comes back
+    await page.reload();
+    await page.getByRole('button', { name: 'Empezar' }).click(); // remembered
+    await expect(page.getByText('Disparo manual')).toBeVisible(); // the HUD says how to fire
+    await page.keyboard.press('f'); // F switches auto fire back on
+    await expect(page.getByText('Disparo manual')).toBeHidden();
+  });
+
+  test('the sound button and M switch the sound, and it is remembered', async ({ page }) => {
+    await page.goto('/sky-raid');
+    const sound = page.getByRole('button', { name: 'Sound' });
+    await expect(sound).toHaveAttribute('aria-pressed', 'true');
+    await sound.click();
+    await expect(sound).toHaveAttribute('aria-pressed', 'false');
+    await page.reload();
+    await expect(sound).toHaveAttribute('aria-pressed', 'false');
+    await page.getByRole('button', { name: 'Start' }).click();
+    await page.keyboard.press('m');
+    await expect(sound).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('quit to the menu from the pause; Exit leaves for the home page', async ({ page }) => {
+    await page.goto('/sky-raid');
+    await page.getByRole('button', { name: 'Start' }).click();
+    await page.keyboard.press('p');
+    await page.getByRole('button', { name: 'Quit to menu' }).click();
+    await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
+    await page.getByRole('link', { name: 'Exit' }).click();
+    await expect(page).toHaveURL('/');
+  });
+
   test('it pauses on its own when the tab goes to the background', async ({ page }) => {
     await page.goto('/sky-raid');
     await page.getByRole('button', { name: 'Start' }).click();

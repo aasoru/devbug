@@ -18,12 +18,12 @@ const sizes = {
 
 const base = "inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
 
-const Button = ({ ref, className, variant = "default", size = "default", ...props }) => (
-  <button
-    ref={ref}
-    className={twMerge(base, variants[variant], sizes[size], className)}
-    {...props}
-  />
+// The classes of a button, for something that must look like one but isn't (a link that leaves).
+const buttonClassName = ({ variant = "default", size = "default", className } = {}) =>
+  twMerge(base, variants[variant], sizes[size], className)
+
+const Button = ({ ref, className, variant, size, ...props }) => (
+  <button ref={ref} className={buttonClassName({ variant, size, className })} {...props} />
 )
 
-export { Button }
+export { Button, buttonClassName }

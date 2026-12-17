@@ -86,8 +86,12 @@ for (const scheme of ['light', 'dark']) {
       await expectAccessible(page, 'mosaic full screen with the controls sheet open');
     });
 
-    test('sky raid in use: playing, paused, full screen', async ({ page }) => {
+    test('sky raid in use: settings, playing, paused, full screen', async ({ page }) => {
       await page.goto('/sky-raid');
+      await page.getByRole('button', { name: 'Settings' }).click();
+      await expectAccessible(page, 'sky raid settings');
+      await page.getByRole('switch', { name: 'Auto fire' }).click(); // so the HUD shows its hint
+      await page.keyboard.press('Escape');
       await page.getByRole('button', { name: 'Start' }).click();
       await expectAccessible(page, 'sky raid playing');
       await page.keyboard.press('p');

@@ -14,8 +14,8 @@ const dart = (x, y, fireIn = Infinity) => ({ ...makeEnemy('dart', () => 0.5, FIE
 
 describe('Sky Raid', () => {
   it('the same seed plays the same game', () => {
-    const a = run(createGame(42), 20, { x: 0.3 });
-    const b = run(createGame(42), 20, { x: 0.3 });
+    const a = run(createGame(42), 20, { x: 0.3, fire: true });
+    const b = run(createGame(42), 20, { x: 0.3, fire: true });
     expect(b.score).toBe(a.score);
     expect(b.enemies.map((e) => e.x)).toEqual(a.enemies.map((e) => e.x));
     expect(makeRandom(7)()).toBe(makeRandom(7)());
@@ -82,14 +82,50 @@ describe('Sky Raid', () => {
     expect(game.player.x).toBeLessThan(0);
   });
 
-  it('it fires on its own, and its shots leave the field', () => {
+  it('it fires while firing (auto fire or held), and its shots leave the field', () => {
     const game = quietGame();
-    run(game, 1);
+    run(game, 1, { fire: true });
     expect(game.shots.length).toBeGreaterThan(3);
     expect(game.shots.every((s) => s.x === 0)).toBe(true);
-    game.nextShot = Infinity; // stop firing: the shots in the air fly off
-    run(game, 2);
+    run(game, 2); // not firing: the shots in the air fly off, no new ones
     expect(game.shots).toHaveLength(0);
+  });
+
+  it('not firing, the gun stays ready: the first press shoots at once, then at its pace', () => {
+    const game = quietGame();
+    run(game, 1);
+    expect(game.shots).toHaveLength(0);
+    stepGame(game, { fire: true }, 1 / 60);
+    expect(game.shots).toHaveLength(1);
+    run(game, RULES.shotEvery * 0.8, { fire: true }); // whole 1/60 s steps: well short of the next shot
+    expect(game.shots).toHaveLength(1);
+    run(game, RULES.shotEvery * 0.3, { fire: true });
+    expect(game.shots).toHaveLength(2);
+  });
+
+  it('each step lists what happened in it, for the sound', () => {
+    const types = (game) => game.events.map((e) => e.kind ?? e.type);
+    const game = quietGame();
+    stepGame(game, { fire: true }, 1 / 60);
+    expect(types(game)).toEqual(['shot']);
+    stepGame(game, {}, 1 / 60);
+    expect(game.events).toEqual([]); // only the last step's
+
+    const heavy = quietGame();
+    heavy.enemies.push({ ...makeEnemy('heavy', () => 0.5, FIELD.width / 2, FIELD.height / 2), y: 2, vy: 0, fireIn: Infinity });
+    heavy.shots.push({ x: 0, y: 1.6 });
+    stepGame(heavy, {}, 1 / 60);
+    expect(types(heavy)).toEqual(['armor']);
+
+    const hit = quietGame();
+    hit.enemyShots.push({ x: 0, y: RULES.playerY, vx: 0, vy: 0 });
+    stepGame(hit, {}, 1 / 60);
+    expect(types(hit)).toEqual(['hit']);
+
+    const last = Object.assign(quietGame(), { lives: 1 });
+    last.enemies.push(dart(0, RULES.playerY));
+    stepGame(last, {}, 1 / 60);
+    expect(types(last)).toEqual(['dart', 'player']); // the dart it rammed, then the plane
   });
 
   it('a shot that hits an enemy downs it and scores', () => {

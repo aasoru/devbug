@@ -12,6 +12,8 @@ const hit = new Vector3();
 
 // Where the mouse or a finger points on the playfield: `target`, a ref read every frame (null:
 // nowhere), and `forget()` to drop it until the pointer moves again (e.g. when a key is used).
+// `pressed` (a ref too) is whether the mouse button is held down on the game, or a finger is on it:
+// that fires when auto fire is off.
 // The mouse is followed over the whole window, not only over the canvas: leaving the playfield
 // must not freeze the plane, it heads for the edge nearest the pointer (the engine keeps a
 // target off the field on its edge). A finger steers only from a touch that
@@ -19,12 +21,15 @@ const hit = new Vector3();
 // the pointer used to press Start or Resume doesn't send the plane there.
 export function usePointerTarget(active) {
   const target = useRef(null);
+  const pressed = useRef(false);
   const camera = useThree((state) => state.camera);
   const canvas = useThree((state) => state.gl.domElement);
 
+  const isActive = useEffectEvent(() => active);
   const aim = useEffectEvent((e) => {
     if (!active) {
       target.current = null;
+      pressed.current = false;
       return;
     }
     const rect = canvas.getBoundingClientRect();
@@ -38,18 +43,29 @@ export function usePointerTarget(active) {
 
   useEffect(() => {
     let finger = null; // pointerId of the touch (or pen) steering, if any
+    let mouseDown = false;
     const down = (e) => {
-      if (e.pointerType === 'mouse') return;
+      if (e.pointerType === 'mouse') {
+        mouseDown = e.button === 0;
+        pressed.current = mouseDown && isActive();
+        return;
+      }
       finger = e.pointerId;
+      pressed.current = isActive();
       aim(e);
     };
     const move = (e) => {
       if (e.pointerType === 'mouse' || e.pointerId === finger) aim(e);
     };
     const up = (e) => {
+      if (e.pointerType === 'mouse' && mouseDown) {
+        mouseDown = false;
+        pressed.current = false;
+      }
       if (e.pointerId !== finger) return;
       finger = null;
       target.current = null;
+      pressed.current = false;
     };
     canvas.addEventListener('pointerdown', down);
     window.addEventListener('pointermove', move);
@@ -63,5 +79,5 @@ export function usePointerTarget(active) {
     };
   }, [canvas]);
 
-  return { target, forget: () => { target.current = null; } };
+  return { target, pressed, forget: () => { target.current = null; } };
 }

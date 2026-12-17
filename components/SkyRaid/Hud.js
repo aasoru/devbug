@@ -1,50 +1,46 @@
-import { Maximize, Minimize } from 'lucide-react';
+import { Maximize, Minimize, Volume2, VolumeX } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { GameOver, PauseMenu, StartMenu } from './Menus';
+import { SettingsPanel } from './SettingsPanel';
 
-// What sits over the playfield: score and lives, the start / paused / game over panels and the
-// full screen button. Plain HTML, so it's readable, keyboard-friendly and screen-reader friendly.
-export function Hud({ phase, score, lives, best, expanded, onStart, onResume, onToggleFullscreen }) {
+const CORNER_BUTTON = 'text-white hover:bg-white/15 hover:text-white';
+
+// What sits over the playfield: score and lives, the menus (start, pause, end, settings) and the
+// sound and full screen buttons. Plain HTML, so it's readable, keyboard-friendly and screen-reader
+// friendly. `actions` holds the handlers the menus and buttons call.
+export function Hud({ t, phase, settingsOpen, settings, score, lives, best, expanded, actions, settingsRef }) {
+  const menu = settingsOpen ? (
+    <SettingsPanel t={t} settings={settings} onChange={actions.changeSettings} onClose={actions.closeSettings} />
+  ) : phase === 'menu' ? (
+    <StartMenu t={t} autoFire={settings.autoFire} onStart={actions.start} onOpenSettings={actions.openSettings} settingsRef={settingsRef} />
+  ) : phase === 'paused' ? (
+    <PauseMenu t={t} onResume={actions.resume} onOpenSettings={actions.openSettings} onQuit={actions.quit} settingsRef={settingsRef} />
+  ) : phase === 'over' ? (
+    <GameOver t={t} score={score} best={best} onStart={actions.start} onQuit={actions.quit} />
+  ) : null;
+
   return (
     <>
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-between p-3 text-sm font-semibold text-white text-shadow-sm text-shadow-black">
-        <span data-testid="sky-raid-score">Score {score}</span>
-        <span data-testid="sky-raid-lives" aria-label={`${lives} lives`}>{'♥'.repeat(lives)}</span>
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 text-sm font-semibold text-white text-shadow-sm text-shadow-black">
+        <span data-testid="sky-raid-score">{t('score', score)}</span>
+        {phase === 'playing' && !settings.autoFire && <span className="text-xs font-normal">{t('manualFire')}</span>}
+        <span data-testid="sky-raid-lives" aria-label={t('lives', lives)}>{'♥'.repeat(lives)}</span>
       </div>
-      {phase !== 'playing' && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/60 p-6 text-center text-white">
-          {phase === 'ready' && (
-            <>
-              <p className="text-2xl font-bold">Sky Raid</p>
-              <p className="text-sm text-white/80">Fly with the arrows or WASD, the mouse or your finger. You fire on your own. P or Esc pauses.</p>
-              <Button variant="secondary" onClick={onStart}>Start</Button>
-            </>
-          )}
-          {phase === 'paused' && (
-            <>
-              <p className="text-2xl font-bold">Paused</p>
-              <Button variant="secondary" onClick={onResume}>Resume</Button>
-            </>
-          )}
-          {phase === 'over' && (
-            <>
-              <p className="text-2xl font-bold">Game over</p>
-              <p data-testid="sky-raid-final">Score {score}{best > 0 && ` · Best ${best}`}</p>
-              <Button variant="secondary" onClick={onStart}>Play again</Button>
-            </>
-          )}
+      {menu && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 overflow-y-auto bg-black/60 p-6 text-center text-white">
+          {menu}
         </div>
       )}
-      {/* After the panels, so it stays on top of them: full screen works paused or playing. */}
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label={expanded ? 'Exit full screen' : 'Full screen'}
-        onClick={onToggleFullscreen}
-        className="absolute bottom-2 right-2 text-white hover:bg-white/15 hover:text-white"
-      >
-        {expanded ? <Minimize aria-hidden /> : <Maximize aria-hidden />}
-      </Button>
+      {/* After the menus, so it stays on top of them: both work paused or playing. */}
+      <div className="absolute bottom-2 right-2 flex gap-1">
+        <Button variant="ghost" size="icon" aria-label={t('sound')} aria-pressed={settings.sound} onClick={actions.toggleSound} className={CORNER_BUTTON}>
+          {settings.sound ? <Volume2 aria-hidden /> : <VolumeX aria-hidden />}
+        </Button>
+        <Button variant="ghost" size="icon" aria-label={expanded ? t('exitFullScreen') : t('fullScreen')} onClick={actions.toggleFullscreen} className={CORNER_BUTTON}>
+          {expanded ? <Minimize aria-hidden /> : <Maximize aria-hidden />}
+        </Button>
+      </div>
     </>
   );
 }

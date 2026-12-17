@@ -7,11 +7,14 @@ import { twMerge } from 'tailwind-merge';
 import { useFullscreen } from '@/hooks/useFullscreen';
 import { createGame, RULES } from './engine';
 import { Hud } from './Hud';
+import { translator } from './i18n';
+import { keyAction } from './keys';
 import { Scene } from './Scene';
-import { useKeyboardAxes } from './hooks/useKeyboardAxes';
+import { useKeyboardControls } from './hooks/useKeyboardControls';
+import { useSettings } from './hooks/useSettings';
+import { useSoundEffects } from './hooks/useSoundEffects';
 
-const PAUSE_KEYS = ['p', 'P', 'Escape'];
-const START_KEYS = ['Enter', ' '];
+const NEW_HUD = { score: 0, lives: RULES.lives };
 
 const FRAME = {
   page: 'relative mx-auto aspect-5/7 w-full max-w-md touch-none select-none overflow-hidden rounded-md border bg-slate-950 outline-hidden ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
@@ -19,43 +22,75 @@ const FRAME = {
   overlay: 'fixed inset-0 z-50 h-dvh max-w-none aspect-auto rounded-none border-0', // no Fullscreen API (iPhone)
 };
 
-// The game: its state (in a ref — it changes 60 times a second), the phase (ready, playing,
-// paused, over) and the score / lives shown, which only change on a hit. It pauses on its own
-// when the tab goes to the background.
+// The game: its state (in a ref — it changes 60 times a second), the phase (menu, playing,
+// paused, over), the settings panel, and the score / lives shown, which only change on a hit. It
+// pauses on its own when the tab goes to the background or full screen ends.
 export default function Game() {
   const container = useRef(null);
   const game = useRef(createGame());
-  const [phase, setPhase] = useState('ready');
-  const [hud, setHud] = useState({ score: 0, lives: RULES.lives });
+  const [phase, setPhase] = useState('menu');
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [hud, setHud] = useState(NEW_HUD);
   const [best, setBest] = useState(0);
+  const [settings, updateSettings] = useSettings();
+  const sound = useSoundEffects(settings.sound);
+  const t = translator(settings.language);
 
+  // Leaving full screen pauses: in the browser's full screen Esc only ends it (the page never
+  // sees that key), and whoever leaves it mid-game probably wants a break.
+  const screen = useFullscreen(container, undefined, () => setPhase((p) => (p === 'playing' ? 'paused' : p)));
+
+  // Closing the settings puts focus back on the Settings button that opened them.
+  const returnFocus = useRef(false);
+  const settingsRef = (button) => {
+    if (button && returnFocus.current) {
+      returnFocus.current = false;
+      button.focus();
+    }
+  };
+
+  const play = () => {
+    setPhase('playing');
+    container.current?.focus();
+    sound.unlock(); // a click or key press: the browser lets the game make sound from now on
+  };
   const start = () => {
     game.current = createGame();
-    setHud({ score: 0, lives: RULES.lives });
-    setPhase('playing');
+    setHud(NEW_HUD);
+    play();
+  };
+  const quit = () => {
+    game.current = createGame(); // an empty field behind the start menu
+    setHud(NEW_HUD);
+    setPhase('menu');
     container.current?.focus();
   };
-  const resume = () => {
-    setPhase('playing');
-    container.current?.focus();
+  const changeSettings = (change) => {
+    updateSettings(change);
+    if (change.sound) sound.unlock();
+  };
+  const closeSettings = () => {
+    returnFocus.current = true;
+    setSettingsOpen(false);
+  };
+  const toggleSound = () => changeSettings({ sound: !settings.sound });
+  const toggleFullscreen = () => {
+    screen.toggle();
+    container.current?.focus(); // the keys keep working, and Enter / Space don't press the button again
   };
 
-  const axes = useKeyboardAxes(container, (key) => {
-    if (START_KEYS.includes(key) && phase !== 'playing') {
-      if (phase === 'paused') resume();
-      else start();
-      return true;
-    }
-    // P or Esc toggles the pause (the pause panel closes with Esc, like any dialog).
-    if (PAUSE_KEYS.includes(key) && phase === 'playing') {
-      setPhase('paused');
-      return true;
-    }
-    if (PAUSE_KEYS.includes(key) && phase === 'paused') {
-      resume();
-      return true;
-    }
-    return false;
+  const onKey = {
+    start,
+    resume: play,
+    pause: () => setPhase('paused'),
+    closeSettings,
+    toggleAutoFire: () => changeSettings({ autoFire: !settings.autoFire }),
+    toggleSound,
+  };
+  const keys = useKeyboardControls(container, (key) => {
+    const action = keyAction(key, { phase, settingsOpen });
+    onKey[action]?.();
+    return Boolean(action);
   });
 
   const hide = useEffectEvent(() => { if (phase === 'playing') setPhase('paused'); });
@@ -65,14 +100,6 @@ export default function Game() {
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, []);
 
-  // Leaving full screen pauses: in the browser's full screen Esc only ends it (the page never
-  // sees that key), and whoever leaves it mid-game probably wants a break.
-  const screen = useFullscreen(container, undefined, () => setPhase((p) => (p === 'playing' ? 'paused' : p)));
-  const toggleFullscreen = () => {
-    screen.toggle();
-    container.current?.focus(); // the keys keep working, and Enter / Space don't press the button again
-  };
-
   const onChange = ({ score, lives, over }) => {
     setHud({ score, lives });
     if (over) {
@@ -81,28 +108,42 @@ export default function Game() {
     }
   };
 
+  const actions = {
+    start,
+    resume: play,
+    quit,
+    openSettings: () => setSettingsOpen(true),
+    closeSettings,
+    changeSettings,
+    toggleSound,
+    toggleFullscreen,
+  };
+
   return (
     <div
       ref={container}
       tabIndex={0}
       role="application"
-      aria-label="Sky Raid. Arrows or WASD to fly, P or Esc to pause."
+      lang={settings.language}
+      aria-label={t('gameLabel')}
       className={twMerge(FRAME.page, screen.fullscreen && FRAME.fullscreen, screen.overlay && FRAME.overlay)}
     >
       {/* Seen from behind and above: tilted enough to look 3D (the far end is 81% as wide as the
           near one), back enough for the whole field to fit a 5:7 view. */}
       <Canvas camera={{ position: [0, -6, 19], fov: 45 }} dpr={[1, 2]} frameloop={phase === 'playing' ? 'always' : 'demand'}>
-        <Scene game={game} playing={phase === 'playing'} axes={axes} onChange={onChange} />
+        <Scene game={game} playing={phase === 'playing'} keys={keys} autoFire={settings.autoFire} sound={sound} onChange={onChange} />
       </Canvas>
       <Hud
+        t={t}
         phase={phase}
+        settingsOpen={settingsOpen}
+        settings={settings}
         score={hud.score}
         lives={hud.lives}
         best={best}
         expanded={screen.expanded}
-        onStart={start}
-        onResume={resume}
-        onToggleFullscreen={toggleFullscreen}
+        actions={actions}
+        settingsRef={settingsRef}
       />
     </div>
   );
