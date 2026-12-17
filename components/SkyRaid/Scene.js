@@ -4,28 +4,15 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { ConeGeometry, Object3D, SphereGeometry } from 'three';
 
-import { FIELD, RULES, stepGame } from './engine';
+import { Backdrop } from './Backdrop';
+import { RULES, stepGame } from './engine';
 import { usePointerTarget } from './hooks/usePointerTarget';
+import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion';
+import { PlayerShip } from './models/PlayerShip';
 
 const MAX_ENEMIES = 64;
 const MAX_SHOTS = 128;
 const MAX_BANK = 0.6; // rad (~35°): how far the plane rolls into a turn at full sideways speed
-
-// The player's plane: a cone for the body, a flat box for the wings, nose up the field.
-function Plane({ ref }) {
-  return (
-    <group ref={ref}>
-      <mesh rotation={[0, 0, 0]}>
-        <coneGeometry args={[0.28, 1, 12]} />
-        <meshStandardMaterial color="#38bdf8" />
-      </mesh>
-      <mesh position={[0, -0.1, 0]}>
-        <boxGeometry args={[1, 0.22, 0.08]} />
-        <meshStandardMaterial color="#0ea5e9" />
-      </mesh>
-    </group>
-  );
-}
 
 // Every enemy (or shot) is one instance of a single mesh: one draw, whatever their number, and
 // no React work per frame — their positions are written straight into the instance matrices.
@@ -58,6 +45,7 @@ export function Scene({ game, playing, axes, onChange }) {
   const shots = useRef(null);
   const enemyShots = useRef(null);
   const pointer = usePointerTarget(playing);
+  const calm = usePrefersReducedMotion();
   const last = useRef({ score: -1, lives: -1, over: false });
 
   const geometries = useMemo(() => ({
@@ -91,12 +79,8 @@ export function Scene({ game, playing, axes, onChange }) {
     <>
       <ambientLight intensity={0.7} />
       <directionalLight position={[3, -4, 8]} intensity={1.6} />
-      {/* The field's ground. */}
-      <mesh position={[0, 0, -0.6]}>
-        <planeGeometry args={[FIELD.width, FIELD.height]} />
-        <meshStandardMaterial color="#0f172a" />
-      </mesh>
-      <Plane ref={plane} />
+      <Backdrop playing={playing} calm={calm} />
+      <PlayerShip ref={plane} calm={calm} />
       <Swarm ref={enemies} geometry={geometries.enemy} color="#f97316" emissive="#7c2d12" max={MAX_ENEMIES} />
       <Swarm ref={shots} geometry={geometries.shot} color="#fde047" emissive="#facc15" max={MAX_SHOTS} />
       <Swarm ref={enemyShots} geometry={geometries.shot} color="#f472b6" emissive="#db2777" max={MAX_SHOTS} />
