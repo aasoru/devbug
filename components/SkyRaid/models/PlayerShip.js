@@ -2,7 +2,8 @@
 
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { AdditiveBlending, ConeGeometry, ExtrudeGeometry, LatheGeometry, Shape, Vector2 } from 'three';
+import { AdditiveBlending, Color, ConeGeometry, ExtrudeGeometry, LatheGeometry, Shape, Vector2 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // The player's fighter, built from three.js pieces in code (no model files): a turned fuselage,
 // a glass canopy, swept wings with tip lights, twin fins and two engines with a flickering jet.
@@ -17,12 +18,20 @@ const COLORS = {
   canopyGlow: '#38bdf8',
   engine: '#334155',
   jet: '#7dd3fc',
+  jetHot: '#f0f9ff', // full forward: white-hot
   tipLeft: '#f43f5e', // port red, starboard green, like real aircraft
   tipRight: '#22c55e',
 };
 
 const ENGINE_X = 0.1;
 const JET_Y = -0.66;
+
+// How the jets answer the throttle (-1 full back … 0 cruising … 1 full forward): longer, brighter
+// and whiter going forward, short and faint pulling back. They follow it over about this time (s),
+// like an engine spooling up, rather than snapping with every change of key.
+const JET = { forward: 0.75, back: 0.6, opacity: 0.85, response: 0.12 };
+const coolJet = new Color(COLORS.jet);
+const hotJet = new Color(COLORS.jetHot);
 
 function makeGeometries() {
   // Fuselage: a profile turned around the y axis, nose at the top; flattened a little afterwards.
@@ -44,20 +53,33 @@ function makeGeometries() {
   const fin = new ExtrudeGeometry(finOutline, { depth: 0.025, bevelEnabled: false })
     .rotateZ(Math.PI / 2).rotateY(Math.PI / 2).translate(0, -0.5, 0.04);
 
-  // The jet: a cone pointing back, from the nozzle out; scaled along y to flicker.
+  // The jets: a cone pointing back from each nozzle, both in one geometry (one mesh, one material
+  // to change), scaled along y to flicker and follow the throttle.
   const jet = new ConeGeometry(0.055, 0.3, 10).rotateZ(Math.PI).translate(0, -0.15, 0);
-  return { fuselage, wings, fin, jet };
+  const jets = mergeGeometries([jet.clone().translate(-ENGINE_X, 0, 0), jet.translate(ENGINE_X, 0, 0)]);
+  return { fuselage, wings, fin, jets };
 }
 
-export function PlayerShip({ ref, calm }) {
+// throttle: a ref the scene keeps at -1..1 (the plane's speed up or down the field). Its velocity,
+// not its acceleration: that is already eased and lasts as long as the key is held, while an
+// acceleration would only flash for a few frames.
+export function PlayerShip({ ref, calm, throttle }) {
   const jets = useRef(null);
+  const jetMaterial = useRef(null);
+  const power = useRef(0);
   const geometries = useMemo(() => makeGeometries(), []);
 
-  useFrame(({ clock }) => {
-    // Two out-of-step waves: a lively flicker that never repeats exactly; still when calm.
+  useFrame(({ clock }, delta) => {
+    power.current += (throttle.current - power.current) * (1 - Math.exp(-delta / JET.response));
+    const p = power.current;
+    const length = 1 + p * (p > 0 ? JET.forward : JET.back);
+    // Two out-of-step waves: a lively flicker that never repeats exactly. Still when calm; the
+    // throttle response stays, as it is feedback on the player's own input, not decoration.
     const t = clock.elapsedTime;
     const flicker = calm ? 1 : 1 + 0.18 * Math.sin(t * 31) + 0.1 * Math.sin(t * 47);
-    jets.current.scale.set(1, flicker, 1);
+    jets.current.scale.set(1 + 0.25 * Math.max(0, p), length * flicker, 1);
+    jetMaterial.current.opacity = JET.opacity * (p < 0 ? 1 + p * 0.45 : 1 + p * 0.15);
+    jetMaterial.current.color.lerpColors(coolJet, hotJet, Math.max(0, p) * 0.6);
   });
 
   return (
@@ -89,13 +111,9 @@ export function PlayerShip({ ref, calm }) {
           <meshStandardMaterial color={COLORS.engine} metalness={0.7} roughness={0.35} />
         </mesh>
       ))}
-      <group ref={jets} position={[0, JET_Y + 0.1, -0.02]}>
-        {[-1, 1].map((side) => (
-          <mesh key={side} geometry={geometries.jet} position={[side * ENGINE_X, 0, 0]}>
-            <meshBasicMaterial color={COLORS.jet} transparent opacity={0.85} blending={AdditiveBlending} depthWrite={false} />
-          </mesh>
-        ))}
-      </group>
+      <mesh ref={jets} geometry={geometries.jets} position={[0, JET_Y + 0.1, -0.02]}>
+        <meshBasicMaterial ref={jetMaterial} color={COLORS.jet} transparent opacity={JET.opacity} blending={AdditiveBlending} depthWrite={false} />
+      </mesh>
     </group>
   );
 }

@@ -41,6 +41,7 @@ const place = (mesh, items, z = 0) => {
 // only when they change.
 export function Scene({ game, playing, axes, onChange }) {
   const plane = useRef(null);
+  const throttle = useRef(0); // the plane's speed up the field, -1..1: the jets follow it
   const enemies = useRef(null);
   const shots = useRef(null);
   const enemyShots = useRef(null);
@@ -63,6 +64,7 @@ export function Scene({ game, playing, axes, onChange }) {
     plane.current.position.set(g.player.x, g.player.y, 0);
     // Rolls into the turn: right wing down when flying right (the velocity is already eased).
     plane.current.rotation.y = (g.player.vx / RULES.playerSpeed) * MAX_BANK;
+    throttle.current = g.player.vy / RULES.playerSpeed;
     // Blinks while it can't be hit.
     plane.current.visible = g.invulnerable === 0 || Math.floor(g.invulnerable * 10) % 2 === 0;
     place(enemies.current, g.enemies);
@@ -80,7 +82,7 @@ export function Scene({ game, playing, axes, onChange }) {
       <ambientLight intensity={0.7} />
       <directionalLight position={[3, -4, 8]} intensity={1.6} />
       <Backdrop playing={playing} calm={calm} />
-      <PlayerShip ref={plane} calm={calm} />
+      <PlayerShip ref={plane} calm={calm} throttle={throttle} />
       <Swarm ref={enemies} geometry={geometries.enemy} color="#f97316" emissive="#7c2d12" max={MAX_ENEMIES} />
       <Swarm ref={shots} geometry={geometries.shot} color="#fde047" emissive="#facc15" max={MAX_SHOTS} />
       <Swarm ref={enemyShots} geometry={geometries.shot} color="#f472b6" emissive="#db2777" max={MAX_SHOTS} />
