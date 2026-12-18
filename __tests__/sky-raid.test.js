@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { blastLife, createGame, FIELD, makeRandom, RULES, spawnInterval, stepGame } from '@/components/SkyRaid/engine';
+import { blastLife, createGame, FIELD, makeRandom, RULES, stepGame } from '@/components/SkyRaid/engine';
 import { ENEMY_TYPES, makeEnemy } from '@/components/SkyRaid/enemies';
 
 // Runs the game for `seconds` at 60 steps a second with the same input.
@@ -138,11 +138,10 @@ describe('Sky Raid', () => {
     expect(game.score).toBe(ENEMY_TYPES.dart.points);
   });
 
-  it('enemies come in from the top, more often as time goes on, and fire downwards', () => {
+  it('enemies come in from the top and fire downwards', () => {
     const early = run(createGame(3), 5);
     expect(early.enemies.length).toBeGreaterThan(0);
-    expect(spawnInterval(70)).toBeLessThan(spawnInterval(0));
-    expect(spawnInterval(10_000)).toBe(RULES.spawnEveryMin);
+    expect(early.enemies.every((e) => e.y > -FIELD.height / 2)).toBe(true);
     const shooter = quietGame();
     shooter.nextShot = Infinity;
     shooter.enemies.push(dart(3, 5, 0.1));

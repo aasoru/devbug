@@ -45,9 +45,9 @@ const input = { x: 0, y: 0, target: null, fire: false };
 
 // The playfield, drawn from the game state every frame. While `playing`, it also steps the game
 // with the keys (`keys`: { x, y, fire }) or the pointer, firing on its own if `autoFire`; plays
-// the step's sounds (sound.play) and reports score / lives / powers / end (onChange) only when they
-// change (powers by the whole second left, as the HUD shows them).
-export function Scene({ game, playing, keys, autoFire, sound, onChange }) {
+// the step's sounds (sound.play) and reports score / lives / powers / level / time / end (onChange)
+// only when they change (times by the whole second, as the HUD shows them). `level` sets the sky.
+export function Scene({ game, playing, level, keys, autoFire, sound, onChange }) {
   const plane = useRef(null);
   const status = useRef({ throttle: 0, shield: false }); // for the plane's jets and shield bubble
   const fleet = useRef(null);
@@ -96,10 +96,12 @@ export function Scene({ game, playing, keys, autoFire, sound, onChange }) {
     const triple = Math.ceil(g.power.triple);
     const rapid = Math.ceil(g.power.rapid);
     const { shield } = g.power;
+    const seconds = Math.floor(g.time);
     const seen = last.current;
     if (!seen || g.score !== seen.score || g.lives !== seen.lives || g.over !== seen.over
+      || seconds !== seen.seconds || g.level !== seen.level
       || triple !== seen.powers.triple || rapid !== seen.powers.rapid || shield !== seen.powers.shield) {
-      last.current = { score: g.score, lives: g.lives, over: g.over, powers: { triple, rapid, shield } };
+      last.current = { score: g.score, lives: g.lives, over: g.over, seconds, level: g.level, powers: { triple, rapid, shield } };
       onChange(last.current);
     }
   });
@@ -108,7 +110,7 @@ export function Scene({ game, playing, keys, autoFire, sound, onChange }) {
     <>
       <ambientLight intensity={0.7} />
       <directionalLight position={[3, -4, 8]} intensity={1.6} />
-      <Backdrop playing={playing} calm={calm} />
+      <Backdrop playing={playing} calm={calm} level={level} />
       <PlayerShip ref={plane} calm={calm} status={status} />
       <EnemyFleet ref={fleet} />
       <Pickups ref={pickups} />

@@ -3,6 +3,7 @@
 // or hand-edited copy can never break the game.
 
 import { LANGUAGES } from './i18n';
+import { LEVEL_COUNT } from './levels';
 
 export const STORAGE_KEY = 'sky-raid:settings';
 
@@ -17,7 +18,7 @@ export function defaultLanguage(preferred = []) {
 
 // stored: the JSON kept from an earlier visit (or null); preferred: navigator.languages.
 export function readSettings(stored, preferred) {
-  const defaults = { language: defaultLanguage(preferred), autoFire: true, sound: true };
+  const defaults = { language: defaultLanguage(preferred), autoFire: true, sound: true, startLevel: 1 };
   let saved;
   try {
     saved = JSON.parse(stored);
@@ -29,5 +30,8 @@ export function readSettings(stored, preferred) {
     language: saved.language in LANGUAGES ? saved.language : defaults.language,
     autoFire: typeof saved.autoFire === 'boolean' ? saved.autoFire : defaults.autoFire,
     sound: typeof saved.sound === 'boolean' ? saved.sound : defaults.sound,
+    startLevel: Number.isInteger(saved.startLevel) && saved.startLevel >= 1 && saved.startLevel <= LEVEL_COUNT
+      ? saved.startLevel
+      : defaults.startLevel,
   };
 }

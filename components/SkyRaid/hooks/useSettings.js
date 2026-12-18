@@ -21,10 +21,10 @@ function save(settings) {
   }
 }
 
-// The game's settings ({ language, autoFire, sound }), remembered in this browser. Read once on
-// mount: the game only ever renders in the browser (next/dynamic, ssr: false). Saved only when the
-// player changes something, so a browser language picked as the default can still follow the
-// browser later.
+// The game's settings ({ language, autoFire, sound, startLevel }), remembered in this browser.
+// Read once on mount: the game only ever renders in the browser (next/dynamic, ssr: false). Saved
+// only when the player changes something, so a browser language picked as the default can still
+// follow the browser later.
 export function useSettings() {
   const [settings, setSettings] = useState(() => readSettings(load(), navigator.languages ?? [navigator.language]));
   const update = (change) => {

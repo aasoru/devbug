@@ -2,7 +2,7 @@
 
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { AdditiveBlending, BufferAttribute, BufferGeometry, EdgesGeometry, PlaneGeometry, Shape, ShapeGeometry } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, EdgesGeometry, PlaneGeometry, Shape, ShapeGeometry } from 'three';
 
 import { FIELD, makeRandom } from './engine';
 import { useGlowTexture } from './hooks/useGlowTexture';
@@ -12,6 +12,8 @@ import { makeStars, wrap } from './starfield';
 // different depths and speeds, for parallax, and a few soft nebulae), the field's edge, and a
 // shade over everything outside it — in a wide full screen the sky goes far past the field.
 // It only scrolls while the game plays; calm (reduced motion) scrolls it at a quarter speed.
+// Each level has its own sky: the nebulae and the field's edge take its colours, fading over a
+// couple of seconds when a level starts (after the last sky, they come round again).
 
 // The sky's extent: wide enough for a 16:9 full screen, tall enough that a nebula wrapping
 // around from the bottom to the top is never seen jumping (the camera sees y ≈ -8…13).
@@ -22,10 +24,20 @@ const LAYERS = [
   { count: 55, size: 0.24, speed: 2.4, z: -1.4, color: '#f1f5f9' },
 ];
 const NEBULAE = [
-  { x: -3, y: 2, size: 15, color: '#7c3aed', opacity: 0.2 },
-  { x: 4.5, y: 14, size: 13, color: '#0891b2', opacity: 0.16 },
-  { x: -1, y: 26, size: 17, color: '#be185d', opacity: 0.13 },
+  { x: -3, y: 2, size: 15, opacity: 0.2 },
+  { x: 4.5, y: 14, size: 13, opacity: 0.16 },
+  { x: -1, y: 26, size: 17, opacity: 0.13 },
 ];
+// Per level: the three nebulae's colours, then the field edge's.
+const SKIES = [
+  ['#7c3aed', '#0891b2', '#be185d', '#38bdf8'], // violet, teal, rose
+  ['#1d4ed8', '#0e7490', '#4f46e5', '#22d3ee'], // deep blue
+  ['#b91c1c', '#c2410c', '#be185d', '#fb923c'], // fire
+  ['#047857', '#4d7c0f', '#0f766e', '#34d399'], // green
+  ['#a16207', '#b45309', '#9a3412', '#fbbf24'], // gold
+  ['#a21caf', '#6d28d9', '#be123c', '#e879f9'], // magenta
+].map((sky) => sky.map((hex) => new Color(hex)));
+const SKY_FADE = 0.6; // s: how quickly the colours follow (most of the change within ~2 s)
 const NEBULA_SPEED = 0.25;
 const CALM = 0.25;
 // Where a nebula is after the sky has scrolled `scrolled`: always within the sky, wrapping.
@@ -67,15 +79,20 @@ function StarLayer({ ref, geometry, glow, size, z, color }) {
   );
 }
 
-export function Backdrop({ playing, calm }) {
+export function Backdrop({ playing, calm, level }) {
   const geometries = useMemo(() => makeGeometries(), []);
   const glow = useGlowTexture();
 
   const layers = useRef([]);
   const nebulae = useRef([]);
+  const edge = useRef(null);
   const scrolled = useRef(0);
 
   useFrame((_, delta) => {
+    const sky = SKIES[(level - 1) % SKIES.length];
+    const ease = 1 - Math.exp(-delta / SKY_FADE);
+    nebulae.current.forEach((nebula, i) => nebula.material.color.lerp(sky[i], ease));
+    edge.current.color.lerp(sky[3], ease);
     if (!playing) return;
     scrolled.current += delta * (calm ? CALM : 1);
     LAYERS.forEach(({ speed }, i) => {
@@ -88,10 +105,10 @@ export function Backdrop({ playing, calm }) {
 
   return (
     <>
-      {NEBULAE.map(({ x, y, size, color, opacity }, i) => (
+      {NEBULAE.map(({ x, y, size, opacity }, i) => (
         <mesh key={i} ref={(mesh) => { nebulae.current[i] = mesh; }} position={[x, nebulaY(y, 0), -3.5]}>
           <planeGeometry args={[size, size]} />
-          <meshBasicMaterial map={glow} color={color} transparent opacity={opacity} depthWrite={false} blending={AdditiveBlending} />
+          <meshBasicMaterial map={glow} color={SKIES[0][i]} transparent opacity={opacity} depthWrite={false} blending={AdditiveBlending} />
         </mesh>
       ))}
       {LAYERS.map(({ size, z, color }, i) => (
@@ -109,7 +126,7 @@ export function Backdrop({ playing, calm }) {
         <meshBasicMaterial color="#020617" transparent opacity={0.6} depthWrite={false} />
       </mesh>
       <lineSegments geometry={geometries.edge} position={[0, 0, -0.5]}>
-        <lineBasicMaterial color="#38bdf8" transparent opacity={0.3} />
+        <lineBasicMaterial ref={edge} color={SKIES[0][3]} transparent opacity={0.3} />
       </lineSegments>
     </>
   );

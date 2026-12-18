@@ -15,7 +15,10 @@ import { useKeyboardControls } from './hooks/useKeyboardControls';
 import { useSettings } from './hooks/useSettings';
 import { useSoundEffects } from './hooks/useSoundEffects';
 
-const NEW_HUD = { score: 0, lives: RULES.lives, powers: noPowers() };
+// Behind the start menu, a fresh game at the level a game would start at: the HUD and the sky
+// show that level, and the scene's reports agree with them.
+const fresh = (level) => createGame(Date.now(), { level });
+const newHud = (level) => ({ score: 0, lives: RULES.lives, powers: noPowers(), seconds: 0, level });
 
 const FRAME = {
   page: 'relative mx-auto aspect-5/7 w-full max-w-md touch-none select-none overflow-hidden rounded-md border bg-slate-950 outline-hidden ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
@@ -28,12 +31,13 @@ const FRAME = {
 // pauses on its own when the tab goes to the background or full screen ends.
 export default function Game() {
   const container = useRef(null);
-  const game = useRef(createGame());
   const [phase, setPhase] = useState('menu');
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [hud, setHud] = useState(NEW_HUD);
-  const [best, setBest] = useState(0);
   const [settings, updateSettings] = useSettings();
+  const [firstGame] = useState(() => fresh(settings.startLevel)); // made once, not on every render
+  const game = useRef(firstGame);
+  const [hud, setHud] = useState(() => newHud(settings.startLevel));
+  const [best, setBest] = useState(0);
   const sound = useSoundEffects(settings.sound);
   const t = translator(settings.language);
 
@@ -56,19 +60,23 @@ export default function Game() {
     sound.unlock(); // a click or key press: the browser lets the game make sound from now on
   };
   const start = () => {
-    game.current = createGame();
-    setHud(NEW_HUD);
+    game.current = fresh(settings.startLevel);
+    setHud(newHud(settings.startLevel));
     play();
   };
   const quit = () => {
-    game.current = createGame(); // an empty field behind the start menu
-    setHud(NEW_HUD);
+    game.current = fresh(settings.startLevel); // an empty field behind the start menu
+    setHud(newHud(settings.startLevel));
     setPhase('menu');
     container.current?.focus();
   };
   const changeSettings = (change) => {
     updateSettings(change);
     if (change.sound) sound.unlock();
+    if (change.startLevel && phase === 'menu') {
+      game.current = fresh(change.startLevel);
+      setHud(newHud(change.startLevel));
+    }
   };
   const closeSettings = () => {
     returnFocus.current = true;
@@ -101,8 +109,8 @@ export default function Game() {
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, []);
 
-  const onChange = ({ score, lives, over, powers }) => {
-    setHud({ score, lives, powers });
+  const onChange = ({ score, lives, over, powers, seconds, level }) => {
+    setHud({ score, lives, powers, seconds, level });
     if (over) {
       setPhase('over');
       setBest((b) => Math.max(b, score));
@@ -132,7 +140,7 @@ export default function Game() {
       {/* Seen from behind and above: tilted enough to look 3D (the far end is 81% as wide as the
           near one), back enough for the whole field to fit a 5:7 view. */}
       <Canvas camera={{ position: [0, -6, 19], fov: 45 }} dpr={[1, 2]} frameloop={phase === 'playing' ? 'always' : 'demand'}>
-        <Scene game={game} playing={phase === 'playing'} keys={keys} autoFire={settings.autoFire} sound={sound} onChange={onChange} />
+        <Scene game={game} playing={phase === 'playing'} level={hud.level} keys={keys} autoFire={settings.autoFire} sound={sound} onChange={onChange} />
       </Canvas>
       <Hud
         t={t}
@@ -142,6 +150,8 @@ export default function Game() {
         score={hud.score}
         lives={hud.lives}
         powers={hud.powers}
+        seconds={hud.seconds}
+        level={hud.level}
         best={best}
         expanded={screen.expanded}
         actions={actions}

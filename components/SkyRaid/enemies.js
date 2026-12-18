@@ -8,10 +8,10 @@
 //   heavy  — slow and tough, fires at the player: take it down before it fills the screen
 
 export const ENEMY_TYPES = {
-  dart: { radius: 0.45, hp: 1, points: 100, speed: [2.6, 3.8], fireEvery: [2.2, 3.6], aimed: false, from: 0, weight: 5 },
-  weaver: { radius: 0.5, hp: 1, points: 150, speed: [1.8, 2.4], fireEvery: [1.6, 2.6], aimed: false, from: 15, weight: 3 },
-  diver: { radius: 0.42, hp: 1, points: 200, speed: [1.4, 1.8], fireEvery: null, aimed: false, from: 30, weight: 2 },
-  heavy: { radius: 0.8, hp: 4, points: 400, speed: [0.9, 1.2], fireEvery: [1.5, 2.3], aimed: true, from: 45, weight: 1 },
+  dart: { radius: 0.45, hp: 1, points: 100, speed: [2.6, 3.8], fireEvery: [2.2, 3.6], aimed: false, weight: 5 },
+  weaver: { radius: 0.5, hp: 1, points: 150, speed: [1.8, 2.4], fireEvery: [1.6, 2.6], aimed: false, weight: 3 },
+  diver: { radius: 0.42, hp: 1, points: 200, speed: [1.4, 1.8], fireEvery: null, aimed: false, weight: 2 },
+  heavy: { radius: 0.8, hp: 4, points: 400, speed: [0.9, 1.2], fireEvery: [1.5, 2.3], aimed: true, weight: 1 },
 };
 
 const WEAVE = { amplitude: 1.6, frequency: 1.8 }; // world units, rad/s
@@ -24,17 +24,16 @@ export const HIT_FLASH = 0.12; // s a tough enemy shows it was hit without going
 
 const between = (random, [min, max]) => min + random() * (max - min);
 
-// The types a game `time` seconds in can send, each as often as its weight.
-export function pickType(time, random) {
+// One of `types` (the ones the level sends, levels.js), each as often as its weight.
+export function pickType(types, random) {
   let total = 0;
-  for (const type of Object.values(ENEMY_TYPES)) if (type.from <= time) total += type.weight;
+  for (const type of types) total += ENEMY_TYPES[type].weight;
   let roll = random() * total;
-  for (const [name, type] of Object.entries(ENEMY_TYPES)) {
-    if (type.from > time) continue;
-    roll -= type.weight;
-    if (roll < 0) return name;
+  for (const type of types) {
+    roll -= ENEMY_TYPES[type].weight;
+    if (roll < 0) return type;
   }
-  return 'dart'; // only reached if random() returned exactly 1
+  return types[0]; // only reached if random() returned exactly 1
 }
 
 // A new enemy of `type` just above the top of a field `halfW` × `halfH`, somewhere across it.

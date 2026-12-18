@@ -1,11 +1,13 @@
 // Sky Raid's rules, without React or 3D: a playfield in world units, the player's plane, its
-// shots, the enemies (their types live in enemies.js) and theirs, and power-ups (powerUps.js). stepGame advances it by dt seconds; the scene only draws it.
+// shots, the enemies (their types live in enemies.js) and theirs, power-ups (powerUps.js) and the
+// level, which sets the waves (levels.js). stepGame advances it by dt seconds; the scene only draws it.
 // The game is mutated in place (it steps 60 times a second; new objects every frame would only
 // feed the garbage collector), and randomness comes from a seeded generator, so a game can be
 // replayed exactly in tests.
 // Each step also lists what happened in it (game.events: shots, blasts, hits) for the sound.
 
 import { enemyFire, ENEMY_TYPES, HIT_FLASH, makeEnemy, moveEnemy, pickType } from './enemies';
+import { LULL, levelAt, levelRules } from './levels';
 import { collect, maybeDrop, noPowers, PICKUP, SHIELD_GRACE, shotInterval, shotSpread, wearOff } from './powerUps';
 
 export const FIELD = { width: 10, height: 14 }; // x: -5..5, y: -7 (bottom) .. 7 (top)
@@ -25,8 +27,6 @@ export const RULES = {
   shotEvery: 0.18, // s
   shotSpeed: 16,
   shotRadius: 0.12,
-  spawnEvery: 1.2, // s at the start; it shortens as time goes on
-  spawnEveryMin: 0.45,
   lives: 3,
   invulnerableFor: 2, // s after a hit
   blastFor: 0.6, // s an enemy's explosion lasts
@@ -48,10 +48,13 @@ export function makeRandom(seed) {
   };
 }
 
-export function createGame(seed = Date.now()) {
+// level: the level to start at (the start screen lets the player pick one).
+export function createGame(seed = Date.now(), { level = 1 } = {}) {
   return {
     random: makeRandom(seed),
     time: 0,
+    startLevel: level,
+    level,
     over: false,
     score: 0,
     lives: RULES.lives,
@@ -64,7 +67,7 @@ export function createGame(seed = Date.now()) {
     blasts: [], // explosions: { x, y, kind (an enemy type or 'player'), age }
     pickups: [], // power-ups falling down the field: { x, y, kind, age }
     power: noPowers(), // what the plane has now
-    // What happened in the last step: { type: 'shot' | 'armor' | 'hit' | 'shield' | 'power' | 'blast', kind? }
+    // What happened in the last step: { type: 'shot' | 'armor' | 'hit' | 'shield' | 'power' | 'blast' | 'level', kind?, level? }
     events: [],
     nextShot: 0,
     nextSpawn: 0.6,
@@ -175,9 +178,6 @@ function hitPlayer(game) {
   }
 }
 
-// Seconds until the next enemy: shorter as the game goes on, down to a floor.
-export const spawnInterval = (time) => Math.max(RULES.spawnEveryMin, RULES.spawnEvery - time * 0.01);
-
 // input: { x, y } keyboard axes and/or { target } (see wantedVelocity), and fire: whether the
 // plane is firing (auto fire, or a fire key / button held).
 export function stepGame(game, input = {}, rawDt = 0) {
@@ -202,11 +202,20 @@ export function stepGame(game, input = {}, rawDt = 0) {
     fire(game, input, dt);
   }
 
-  // Enemies come in from the top, more often and of more kinds as time goes on.
+  // A new level every minute: a short lull, then its wave.
+  const level = levelAt(game.time, game.startLevel);
+  if (level !== game.level) {
+    game.level = level;
+    game.nextSpawn = Math.max(game.nextSpawn, LULL);
+    game.events.push({ type: 'level', level });
+  }
+
+  // Enemies come in from the top, as many and of the kinds the level sends.
   game.nextSpawn -= dt;
   if (game.nextSpawn <= 0) {
-    game.enemies.push(makeEnemy(pickType(game.time, random), random, HALF_W, HALF_H));
-    game.nextSpawn += spawnInterval(game.time);
+    const { types, spawnEvery } = levelRules(game.level);
+    game.enemies.push(makeEnemy(pickType(types, random), random, HALF_W, HALF_H));
+    game.nextSpawn += spawnEvery;
   }
 
   for (const shot of game.shots) {

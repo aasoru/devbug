@@ -12,13 +12,14 @@ const move = (enemy, player, seconds) => {
 const player = { x: 0, y: RULES.playerY };
 
 describe('Sky Raid enemies', () => {
-  it('only darts at first; the other types join as time goes on, each in its turn', () => {
+  it('picks among the types it is given, each as often as its weight', () => {
     const random = makeRandom(5);
-    const seen = (time) => new Set(Array.from({ length: 400 }, () => pickType(time, random)));
-    expect([...seen(0)]).toEqual(['dart']);
-    expect(seen(ENEMY_TYPES.weaver.from)).toEqual(new Set(['dart', 'weaver']));
-    expect(seen(ENEMY_TYPES.diver.from).has('heavy')).toBe(false);
-    expect(seen(ENEMY_TYPES.heavy.from)).toEqual(new Set(Object.keys(ENEMY_TYPES)));
+    const picks = Array.from({ length: 2000 }, () => pickType(['dart', 'heavy'], random));
+    expect(new Set(picks)).toEqual(new Set(['dart', 'heavy']));
+    const darts = picks.filter((t) => t === 'dart').length;
+    const share = ENEMY_TYPES.dart.weight / (ENEMY_TYPES.dart.weight + ENEMY_TYPES.heavy.weight);
+    expect(darts / picks.length).toBeCloseTo(share, 1);
+    expect(pickType(['weaver'], random)).toBe('weaver');
   });
 
   it('a new enemy starts just above the field, inside it from side to side', () => {

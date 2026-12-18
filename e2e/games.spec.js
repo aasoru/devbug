@@ -8,10 +8,13 @@ test.describe('Sky Raid', () => {
     await expect(game(page).locator('canvas')).toBeVisible(); // three.js loaded, WebGL drawing
     await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
     await expect(page.getByTestId('sky-raid-lives')).toHaveAttribute('aria-label', '3 lives');
+    await expect(page.getByTestId('sky-raid-level')).toHaveText('Level 1 · 0:00');
 
     await page.getByRole('button', { name: 'Start' }).click();
     await expect(page.getByRole('button', { name: 'Start' })).toBeHidden();
     await expect(game(page)).toBeFocused(); // ready for the keys
+    await expect(page.getByRole('status')).toHaveText('Level 1'); // announced as the game starts
+    await expect(page.getByTestId('sky-raid-level')).toHaveText(/Level 1 · 0:0[1-9]/); // the clock runs
 
     await page.keyboard.press('p');
     await expect(page.getByText('Paused')).toBeVisible();
@@ -97,6 +100,27 @@ test.describe('Sky Raid', () => {
     await expect(page.getByText('Disparo manual')).toBeVisible(); // the HUD says how to fire
     await page.keyboard.press('f'); // F switches auto fire back on
     await expect(page.getByText('Disparo manual')).toBeHidden();
+  });
+
+  test('the start screen picks the starting level, and remembers it; the picker keeps its keys', async ({ page }) => {
+    await page.goto('/sky-raid');
+    const level = page.getByRole('combobox', { name: 'Starting level' });
+    // What an arrow key does on a closed <select> depends on the system (it opens the list on macOS,
+    // changes the option elsewhere): what matters is that the game doesn't swallow the key.
+    await page.evaluate(() => {
+      window.lastKeyBlocked = null;
+      window.addEventListener('keydown', (e) => { window.lastKeyBlocked = e.defaultPrevented; });
+    });
+    await level.focus();
+    await page.keyboard.press('ArrowDown');
+    expect(await page.evaluate(() => window.lastKeyBlocked)).toBe(false);
+    await page.keyboard.press('Escape'); // closes the list, if the system opened one
+    await level.selectOption('3');
+    await expect(page.getByTestId('sky-raid-level')).toHaveText('Level 3 · 0:00');
+    await page.reload();
+    await expect(level).toHaveValue('3');
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect(page.getByRole('status')).toHaveText('Level 3');
   });
 
   test('the sound button and M switch the sound, and it is remembered', async ({ page }) => {

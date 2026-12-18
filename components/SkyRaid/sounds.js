@@ -1,8 +1,8 @@
 // Sky Raid's sound effects as recipes, without the browser: each is one or more layers the Web
 // Audio API plays at once (hooks/useSoundEffects). No audio files: like the models, made in code.
 // A layer is a tone (wave) gliding from one pitch to another, or noise through a low-pass filter
-// whose cutoff glides (explosions), fading out over `duration` seconds. Volumes are kept low: a
-// shot plays several times a second.
+// whose cutoff glides (explosions), fading out over `duration` seconds, `at` seconds in (0 if
+// not given). Volumes are kept low: a shot plays several times a second.
 
 export const SOUNDS = {
   shot: [{ wave: 'square', from: 1400, to: 600, duration: 0.07, volume: 0.035 }],
@@ -18,6 +18,11 @@ export const SOUNDS = {
   shield: [ // the shield takes a hit and goes
     { wave: 'sine', from: 900, to: 180, duration: 0.3, volume: 0.12 },
     { wave: 'noise', from: 4000, to: 700, duration: 0.2, volume: 0.1 },
+  ],
+  level: [ // a new level: three rising notes
+    { wave: 'triangle', from: 523, to: 523, duration: 0.16, volume: 0.1 },
+    { wave: 'triangle', from: 659, to: 659, duration: 0.16, volume: 0.1, at: 0.12 },
+    { wave: 'triangle', from: 784, to: 784, duration: 0.3, volume: 0.1, at: 0.24 },
   ],
   blast: [{ wave: 'noise', from: 2400, to: 160, duration: 0.35, volume: 0.22 }],
   bigBlast: [ // a heavy goes down

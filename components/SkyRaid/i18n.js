@@ -21,9 +21,12 @@ const MESSAGES = {
     best: (n) => `Best ${n}`,
     lives: (n) => (n === 1 ? '1 life' : `${n} lives`),
     manualFire: 'Manual fire: hold Space',
-    triple: (s) => `Triple shot ${s} s`,
-    rapid: (s) => `Rapid fire ${s} s`,
-    shield: 'Shield',
+    triple: 'Triple shot',
+    rapid: 'Rapid fire',
+    secondsLeft: (s) => `${s} s left`,
+    startLevel: 'Starting level',
+    shielded: 'shielded',
+    level: (n) => `Level ${n}`,
     language: 'Language',
     autoFire: 'Auto fire',
     sound: 'Sound',
@@ -48,9 +51,12 @@ const MESSAGES = {
     best: (n) => `Récord ${n}`,
     lives: (n) => (n === 1 ? '1 vida' : `${n} vidas`),
     manualFire: 'Disparo manual: mantén Espacio',
-    triple: (s) => `Disparo triple ${s} s`,
-    rapid: (s) => `Disparo rápido ${s} s`,
-    shield: 'Escudo',
+    triple: 'Disparo triple',
+    rapid: 'Disparo rápido',
+    secondsLeft: (s) => `quedan ${s} s`,
+    startLevel: 'Nivel inicial',
+    shielded: 'con escudo',
+    level: (n) => `Nivel ${n}`,
     language: 'Idioma',
     autoFire: 'Disparo automático',
     sound: 'Sonido',
@@ -69,5 +75,8 @@ export function translator(language) {
     return typeof message === 'function' ? message(...values) : message;
   };
 }
+
+// A game time in seconds as m:ss (the same in every language the game speaks).
+export const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
 export const messageKeys = (language) => Object.keys(MESSAGES[language]);

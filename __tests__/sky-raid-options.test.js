@@ -32,17 +32,19 @@ describe('Sky Raid settings', () => {
   });
 
   it('reads back what was saved; anything missing or broken takes its default', () => {
-    expect(readSettings(null, ['es'])).toEqual({ language: 'es', autoFire: true, sound: true });
-    expect(readSettings('{"language":"en","autoFire":false,"sound":false}', ['es'])).toEqual({ language: 'en', autoFire: false, sound: false });
-    expect(readSettings('{"language":"xx","autoFire":"no"}', ['en'])).toEqual({ language: 'en', autoFire: true, sound: true });
-    expect(readSettings('not json', ['en'])).toEqual({ language: 'en', autoFire: true, sound: true });
-    expect(readSettings('42', ['en'])).toEqual({ language: 'en', autoFire: true, sound: true });
+    expect(readSettings(null, ['es'])).toEqual({ language: 'es', autoFire: true, sound: true, startLevel: 1 });
+    expect(readSettings('{"language":"en","autoFire":false,"sound":false,"startLevel":3}', ['es'])).toEqual({ language: 'en', autoFire: false, sound: false, startLevel: 3 });
+    expect(readSettings('{"startLevel":99}', ['en']).startLevel).toBe(1); // no such level
+    expect(readSettings('{"startLevel":2.5}', ['en']).startLevel).toBe(1);
+    expect(readSettings('{"language":"xx","autoFire":"no"}', ['en'])).toEqual({ language: 'en', autoFire: true, sound: true, startLevel: 1 });
+    expect(readSettings('not json', ['en'])).toEqual({ language: 'en', autoFire: true, sound: true, startLevel: 1 });
+    expect(readSettings('42', ['en'])).toEqual({ language: 'en', autoFire: true, sound: true, startLevel: 1 });
   });
 });
 
 describe('Sky Raid sounds', () => {
   it('every event of the engine has a sound, short and quiet', () => {
-    const events = [{ type: 'shot' }, { type: 'armor' }, { type: 'hit' }, { type: 'shield' }, { type: 'power', kind: 'life' }, { type: 'blast', kind: 'player' },
+    const events = [{ type: 'shot' }, { type: 'armor' }, { type: 'hit' }, { type: 'shield' }, { type: 'power', kind: 'life' }, { type: 'level', level: 2 }, { type: 'blast', kind: 'player' },
       ...Object.keys(ENEMY_TYPES).map((kind) => ({ type: 'blast', kind }))];
     for (const event of events) {
       const layers = SOUNDS[soundFor(event)];

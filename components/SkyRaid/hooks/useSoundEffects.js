@@ -38,8 +38,8 @@ export function useSoundEffects(enabled) {
   const play = (event) => {
     if (!enabled || audio.current?.context.state !== 'running') return;
     const { context, master, noise } = audio.current;
-    const now = context.currentTime;
     for (const layer of SOUNDS[soundFor(event)]) {
+      const now = context.currentTime + (layer.at ?? 0);
       const end = now + layer.duration;
       const gain = context.createGain();
       gain.gain.setValueAtTime(layer.volume, now);
