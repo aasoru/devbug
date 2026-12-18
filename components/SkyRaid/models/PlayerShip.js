@@ -34,6 +34,15 @@ const JET = { forward: 0.75, back: 0.6, opacity: 0.85, response: 0.12 };
 const coolJet = new Color(COLORS.jet);
 const hotJet = new Color(COLORS.jetHot);
 
+// What a hit looks like, by what took it (s, and how strong). Each reads apart from the other:
+//   the shield takes it — the bubble flares, swells out and fades away
+//   damage gets through — the plane glows red for a moment (the scene also shakes and blinks it)
+// Small and short, never a flash that fills the view; with reduced motion nothing swells.
+const SHIELD_BROKE = { for: 0.45, swell: 0.8, flare: 0.4 };
+const HURT = { for: 0.35, red: 0.9 };
+const BUBBLE = { glass: 0.16, wire: 0.28 }; // opacities at rest
+const easeOut = (t) => 1 - (1 - t) ** 3;
+
 function makeGeometries() {
   // Fuselage: a profile turned around the y axis, nose at the top; flattened a little afterwards.
   const profile = [
@@ -61,13 +70,18 @@ function makeGeometries() {
   return { fuselage, wings, fin, jets };
 }
 
-// status: a ref the scene keeps up to date every frame, { throttle, shield }.
+// status: a ref the scene keeps up to date every frame, { throttle, shield, since }.
 // throttle is -1..1, the plane's speed up or down the field. Its velocity, not its acceleration:
 // that is already eased and lasts as long as the key is held, while an acceleration would only
 // flash for a few frames. shield: whether the shield is up, drawn as a bubble around the plane.
+// since: { shieldDown, hit }, s since the shield last broke and since damage last got through.
 export function PlayerShip({ ref, calm, status }) {
   const jets = useRef(null);
   const bubble = useRef(null);
+  const glass = useRef(null);
+  const wire = useRef(null);
+  const body = useRef(null);
+  const wing = useRef(null);
   const jetMaterial = useRef(null);
   const power = useRef(0);
   const geometries = useMemo(() => makeGeometries(), []);
@@ -84,21 +98,33 @@ export function PlayerShip({ ref, calm, status }) {
     jetMaterial.current.opacity = JET.opacity * (p < 0 ? 1 + p * 0.45 : 1 + p * 0.15);
     jetMaterial.current.color.lerpColors(coolJet, hotJet, Math.max(0, p) * 0.6);
 
-    bubble.current.visible = status.current.shield;
-    bubble.current.scale.setScalar(calm ? 1 : 1 + 0.04 * Math.sin(t * 4)); // breathes, gently
+    const { shield, since } = status.current;
+    const broke = since.shieldDown < SHIELD_BROKE.for ? since.shieldDown / SHIELD_BROKE.for : -1; // 0..1 as it goes
+    bubble.current.visible = shield || broke >= 0;
+    const breathe = calm ? 1 : 1 + 0.04 * Math.sin(t * 4); // gently, while it's up
+    const swell = calm || broke < 0 ? 1 : 1 + SHIELD_BROKE.swell * easeOut(broke);
+    bubble.current.scale.setScalar(breathe * swell);
+    const flare = broke >= 0 ? SHIELD_BROKE.flare * (1 - broke) : 0; // bright as it breaks, fading as it goes
+    const fade = broke >= 0 ? 1 - broke : 1;
+    glass.current.opacity = (BUBBLE.glass + flare) * fade;
+    wire.current.opacity = Math.min(1, BUBBLE.wire + flare * 1.5) * fade;
+
+    const hurt = since.hit < HURT.for ? (1 - since.hit / HURT.for) * HURT.red : 0;
+    body.current.emissive.setRGB(hurt, hurt * 0.1, hurt * 0.1);
+    wing.current.emissive.setRGB(hurt, hurt * 0.1, hurt * 0.1);
   });
 
   return (
     <group ref={ref}>
       <mesh geometry={geometries.fuselage} scale={[1, 1, 0.8]}>
-        <meshStandardMaterial color={COLORS.body} metalness={0.35} roughness={0.45} />
+        <meshStandardMaterial ref={body} color={COLORS.body} metalness={0.35} roughness={0.45} />
       </mesh>
       <mesh position={[0, 0.2, 0.08]} scale={[0.08, 0.19, 0.08]}>
         <sphereGeometry args={[1, 16, 12]} />
         <meshStandardMaterial color={COLORS.canopy} emissive={COLORS.canopyGlow} emissiveIntensity={0.35} metalness={0.6} roughness={0.1} />
       </mesh>
       <mesh geometry={geometries.wings}>
-        <meshStandardMaterial color={COLORS.wing} metalness={0.3} roughness={0.5} />
+        <meshStandardMaterial ref={wing} color={COLORS.wing} metalness={0.3} roughness={0.5} />
       </mesh>
       {[-1, 1].map((side) => (
         <mesh key={side} geometry={geometries.fin} position={[side * 0.11, 0, 0]} rotation={[0, side * 0.25, 0]}>
@@ -124,11 +150,11 @@ export function PlayerShip({ ref, calm, status }) {
       <group ref={bubble} visible={false}>
         <mesh scale={[0.82, 0.82, 0.5]}>
           <sphereGeometry args={[1, 24, 16]} />
-          <meshBasicMaterial color={COLORS.shield} transparent opacity={0.16} blending={AdditiveBlending} depthWrite={false} />
+          <meshBasicMaterial ref={glass} color={COLORS.shield} transparent opacity={BUBBLE.glass} blending={AdditiveBlending} depthWrite={false} />
         </mesh>
         <mesh scale={[0.84, 0.84, 0.52]}>
           <icosahedronGeometry args={[1, 1]} />
-          <meshBasicMaterial color={COLORS.shield} wireframe transparent opacity={0.28} blending={AdditiveBlending} depthWrite={false} />
+          <meshBasicMaterial ref={wire} color={COLORS.shield} wireframe transparent opacity={BUBBLE.wire} blending={AdditiveBlending} depthWrite={false} />
         </mesh>
       </group>
     </group>

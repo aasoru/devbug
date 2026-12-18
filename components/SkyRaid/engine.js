@@ -1,13 +1,15 @@
 // Sky Raid's rules, without React or 3D: a playfield in world units, the player's plane, its
 // shots, the enemies (their types live in enemies.js) and theirs, power-ups (powerUps.js) and the
-// level, which sets the waves (levels.js). stepGame advances it by dt seconds; the scene only draws it.
+// level, which sets the waves (levels.js) and ends with a boss (boss.js). stepGame advances it by dt seconds; the scene only draws it.
 // The game is mutated in place (it steps 60 times a second; new objects every frame would only
 // feed the garbage collector), and randomness comes from a seeded generator, so a game can be
 // replayed exactly in tests.
 // Each step also lists what happened in it (game.events: shots, blasts, hits) for the sound.
 
+import { BOSS_FLASH, bossFire, bossRules, makeBoss, moveBoss, touchingBoss } from './boss';
+import { absorb, MAX_HEALTH, worst } from './damage';
 import { enemyFire, ENEMY_TYPES, HIT_FLASH, makeEnemy, moveEnemy, pickType } from './enemies';
-import { LULL, levelAt, levelRules } from './levels';
+import { LEVEL_LENGTH, LULL, levelRules } from './levels';
 import { collect, maybeDrop, noPowers, PICKUP, SHIELD_GRACE, shotInterval, shotSpread, wearOff } from './powerUps';
 
 export const FIELD = { width: 10, height: 14 }; // x: -5..5, y: -7 (bottom) .. 7 (top)
@@ -28,7 +30,6 @@ export const RULES = {
   shotEvery: 0.28,
   shotSpeed: 16,
   shotRadius: 0.12,
-  lives: 3,
   invulnerableFor: 2, // s after a hit
   blastFor: 0.6, // s an enemy's explosion lasts
   // s from the last hit to the end: the plane blows up and the game plays on for a moment, so the
@@ -49,26 +50,33 @@ export function makeRandom(seed) {
   };
 }
 
-// level: the level to start at (the start screen lets the player pick one).
-export function createGame(seed = Date.now(), { level = 1 } = {}) {
+// level: the level to start at (the start screen lets the player pick one). cheats: debug
+// settings, in development only (debug/cheats.js): who comes and how often, invulnerability, game
+// speed. A real game has none.
+export function createGame(seed = Date.now(), { level = 1, cheats = null } = {}) {
   return {
+    seed,
+    cheats,
     random: makeRandom(seed),
     time: 0,
     startLevel: level,
     level,
+    stage: 'wave', // 'wave' (enemies coming), then 'boss' (the level's boss is on)
+    stageTime: 0, // s into the stage
+    boss: null, // see makeBoss in boss.js
     over: false,
     score: 0,
-    lives: RULES.lives,
+    health: MAX_HEALTH, // see damage.js
     invulnerable: 0,
     wreck: 0, // s left of the player's crash; above 0 the plane is down
     player: { x: 0, y: RULES.playerY, vx: 0, vy: 0 },
     shots: [], // the player's: { x, y, vx }
-    enemyShots: [], // { x, y, vx, vy }
+    enemyShots: [], // { x, y, vx, vy, kind: 'shot' | 'missile' } (see damage.js)
     enemies: [], // see makeEnemy in enemies.js
     blasts: [], // explosions: { x, y, kind (an enemy type or 'player'), age }
     pickups: [], // power-ups falling down the field: { x, y, kind, age }
     power: noPowers(), // what the plane has now
-    // What happened in the last step: { type: 'shot' | 'armor' | 'hit' | 'shield' | 'power' | 'blast' | 'level', kind?, level? }
+    // What happened in the last step: { type: 'shot' | 'armor' | 'hit' | 'shieldDown' | 'power' | 'blast' | 'level' | 'boss', kind?, level? }
     events: [],
     nextShot: 0,
     nextSpawn: 0.6,
@@ -129,8 +137,8 @@ function prune(list, keep) {
   list.length = n;
 }
 
-// How long an explosion of `kind` lasts: the player's, as long as its crash.
-export const blastLife = (kind) => (kind === 'player' ? RULES.wreckFor : RULES.blastFor);
+// How long an explosion of `kind` lasts: the player's, as long as its crash; the boss's too.
+export const blastLife = (kind) => (kind === 'player' || kind === 'boss' ? RULES.wreckFor : RULES.blastFor);
 
 function blowUp(game, { x, y }, kind) {
   game.blasts.push({ x, y, kind, age: 0 });
@@ -151,27 +159,58 @@ function fire(game, input, dt) {
   }
 }
 
-// The player hit by a shot or rammed by an enemy: the shield takes it if it's up; otherwise a life
-// goes. Then a moment of safety. The last life brings the plane down.
+// The level's boss comes in: no more waves until it goes down.
+export function bossArrives(game) {
+  game.stage = 'boss';
+  game.stageTime = 0;
+  game.boss = makeBoss(game.level, HALF_H);
+  game.events.push({ type: 'boss' });
+}
+
+// The boss goes down: its points, a big explosion (and two on its wings), a power-up for sure,
+// and the next level, which starts with a lull.
+function bossDown(game) {
+  const { boss } = game;
+  game.score += bossRules(boss.level).points;
+  blowUp(game, boss, 'boss');
+  for (const side of [-1, 1]) game.blasts.push({ x: boss.x + side * 1.1, y: boss.y + 0.2, kind: 'heavy', age: 0 });
+  game.pickups.push(maybeDrop('boss', boss.x, boss.y, game.random));
+  startLevel(game, boss.level + 1);
+}
+
+// Level `level` starts: its waves, after a lull (and no boss, whatever was on).
+export function startLevel(game, level) {
+  game.boss = null;
+  game.level = level;
+  game.stage = 'wave';
+  game.stageTime = 0;
+  game.nextSpawn = LULL;
+  game.events.push({ type: 'level', level });
+}
+
+// The player hit by a shot or rammed by an enemy (or into the boss): the shield takes the hit if
+// it's up, and goes; otherwise the attack's damage (damage.js) comes off health. Then a moment of
+// safety, shorter if the shield took it. At no health the plane goes down.
 function hitPlayer(game) {
   const { player } = game;
   const shot = game.enemyShots.find((s) => touching(s, RULES.shotRadius, player, RULES.playerRadius));
   const enemy = game.enemies.find((e) => !e.down && touching(e, ENEMY_TYPES[e.type].radius, player, RULES.playerRadius));
-  if (!shot && !enemy) return;
+  const rammed = game.boss && touchingBoss(game.boss, player, RULES.playerRadius); // it's none the worse
+  if (!shot && !enemy && !rammed) return;
   if (shot) shot.spent = true;
   if (enemy) {
     enemy.down = true;
     blowUp(game, enemy, enemy.type);
   }
-  if (game.power.shield) {
-    game.power.shield = false;
+  // The shield breaking sounds and looks different from damage getting through.
+  const damage = game.cheats?.invulnerable ? 0 : worst(shot?.kind, enemy && 'ram', rammed && 'bossRam'); // hit, but unhurt
+  if (absorb(game, damage)) {
+    game.events.push({ type: 'shieldDown' });
     game.invulnerable = SHIELD_GRACE;
-    game.events.push({ type: 'shield' });
     return;
   }
-  game.lives -= 1;
   game.invulnerable = RULES.invulnerableFor;
-  if (game.lives <= 0) {
+  if (game.health <= 0) {
     game.wreck = RULES.wreckFor;
     blowUp(game, player, 'player');
   } else {
@@ -203,20 +242,20 @@ export function stepGame(game, input = {}, rawDt = 0) {
     fire(game, input, dt);
   }
 
-  // A new level every minute: a short lull, then its wave.
-  const level = levelAt(game.time, game.startLevel);
-  if (level !== game.level) {
-    game.level = level;
-    game.nextSpawn = Math.max(game.nextSpawn, LULL);
-    game.events.push({ type: 'level', level });
-  }
-
-  // Enemies come in from the top, as many and of the kinds the level sends.
-  game.nextSpawn -= dt;
-  if (game.nextSpawn <= 0) {
-    const { types, spawnEvery } = levelRules(game.level);
-    game.enemies.push(makeEnemy(pickType(types, random), random, HALF_W, HALF_H));
-    game.nextSpawn += spawnEvery;
+  // A minute of waves, then the boss. Enemies come in from the top, as many and of the kinds the
+  // level sends, until the boss arrives.
+  game.stageTime += dt;
+  if (game.stage === 'wave' && game.stageTime >= LEVEL_LENGTH) bossArrives(game);
+  // A debug session may send other kinds, more or fewer, or none (spawnRate 0).
+  const { cheats } = game;
+  if (game.stage === 'wave' && cheats?.spawnRate !== 0) {
+    game.nextSpawn -= dt;
+    if (game.nextSpawn <= 0) {
+      const rules = levelRules(game.level);
+      const types = cheats?.types.length ? cheats.types : rules.types;
+      game.enemies.push(makeEnemy(pickType(types, random), random, HALF_W, HALF_H));
+      game.nextSpawn += rules.spawnEvery / (cheats?.spawnRate ?? 1);
+    }
   }
 
   for (const shot of game.shots) {
@@ -235,6 +274,10 @@ export function stepGame(game, input = {}, rawDt = 0) {
     moveEnemy(enemy, player, dt);
     const shot = enemyFire(enemy, player, dt, random, HALF_H);
     if (shot) game.enemyShots.push(shot);
+  }
+  if (game.boss) {
+    moveBoss(game.boss, dt, HALF_W);
+    bossFire(game.boss, player, dt, game.enemyShots);
   }
 
   // Shots against enemies: the shot goes; the enemy loses a point of toughness, and at none it
@@ -257,6 +300,23 @@ export function stepGame(game, input = {}, rawDt = 0) {
         game.events.push({ type: 'armor' });
       }
     }
+  }
+
+  // Shots against the boss, once it's on the field: each takes a point of its life. One armour
+  // sound a step at most (a triple volley can land three hits at once).
+  const { boss } = game;
+  if (boss && boss.y < HALF_H) {
+    let hit = false;
+    for (const shot of game.shots) {
+      if (!shot.spent && boss.hp > 0 && touchingBoss(boss, shot, RULES.shotRadius)) {
+        shot.spent = true;
+        boss.hp -= 1;
+        boss.flash = BOSS_FLASH;
+        hit = true;
+      }
+    }
+    if (boss.hp <= 0) bossDown(game);
+    else if (hit) game.events.push({ type: 'armor' });
   }
 
   // Pickups flown into are taken (even while blinking after a hit: they're good news).

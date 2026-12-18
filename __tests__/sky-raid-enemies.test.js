@@ -53,13 +53,13 @@ describe('Sky Raid enemies', () => {
     expect(right + ENEMY_TYPES.weaver.radius).toBeLessThanOrEqual(HALF_W + 1e-9);
   });
 
-  it('a diver comes in slowly, then chases the player: slower than the plane, turning only so fast', () => {
+  it('a diver chases the player from the moment it shows up: slower than the plane, turning only so fast', () => {
     const enemy = makeEnemy('diver', fixed(0.5), HALF_W, HALF_H);
-    const slow = Math.abs(enemy.vy);
     const target = { x: 3, y: RULES.playerY };
-    while (!enemy.diving) moveEnemy(enemy, target, 1 / 60);
+    moveEnemy(enemy, target, 1 / 60);
+    expect(enemy.diving).toBe(true); // at once, still at the top
+    expect(enemy.y).toBeGreaterThan(HALF_H - 0.5);
     const speed = Math.hypot(enemy.vx, enemy.vy);
-    expect(speed).toBeGreaterThan(3 * slow);
     expect(speed).toBeLessThan(RULES.playerSpeed * 0.7); // the player can always outrun it
     expect(enemy.vx).toBeGreaterThan(0); // toward the player, who is to the right
 
@@ -126,7 +126,7 @@ describe('Sky Raid enemies', () => {
 
   it('aimed shots and divers that leave by the sides are dropped', () => {
     const game = Object.assign(createGame(1), { nextSpawn: Infinity, nextShot: Infinity });
-    game.enemyShots.push({ x: HALF_W - 0.1, y: 0, vx: ENEMY_SHOT_SPEED, vy: 0 });
+    game.enemyShots.push({ x: HALF_W - 0.1, y: 0, vx: ENEMY_SHOT_SPEED, vy: 0, kind: 'shot' });
     game.enemies.push({ ...makeEnemy('diver', fixed(0.5), HALF_W, HALF_H), x: -HALF_W, y: 0, vx: -7, vy: 0, diving: true });
     for (let i = 0; i < 60; i++) stepGame(game, {}, 1 / 60);
     expect(game.enemyShots).toHaveLength(0);

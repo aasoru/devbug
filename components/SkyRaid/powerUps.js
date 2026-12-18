@@ -3,20 +3,22 @@
 // calls these; the scene draws them.
 //   triple — three shots at once, fanning out, for a while
 //   rapid  — twice the rate of fire, for a while
-//   shield — takes the next hit instead of a life
-//   life   — one more life (up to a cap; at the cap, points instead)
+//   shield — takes the next hit instead of health, whatever its damage, then goes
+//   repair — gives back some health (at full health, points instead)
+
+import { MAX_HEALTH } from './damage';
 
 export const POWER_UPS = {
   triple: { weight: 3, lasts: 10 },
   rapid: { weight: 3, lasts: 10 },
   shield: { weight: 2 },
-  life: { weight: 1 },
+  repair: { weight: 1 },
 };
-// The chance a downed enemy drops one: tougher enemies are better worth it.
-export const DROP_CHANCE = { dart: 0.06, weaver: 0.1, diver: 0.12, heavy: 0.5 };
+// The chance a downed enemy drops one: tougher enemies are better worth it; a boss always does.
+export const DROP_CHANCE = { dart: 0.06, weaver: 0.1, diver: 0.12, heavy: 0.5, boss: 1 };
 export const PICKUP = { radius: 0.4, fall: 1.5 }; // world units, units/s down the field
-export const MAX_LIVES = 5;
-export const LIFE_AT_CAP_POINTS = 500;
+export const REPAIR = 30; // health it gives back
+export const REPAIR_AT_FULL_POINTS = 500;
 export const RAPID_RATE = 2; // times faster
 export const TRIPLE_SPREAD = 3; // sideways speed of the side shots (units/s)
 export const SHIELD_GRACE = 1; // s safe after the shield takes a hit, so the next shot doesn't land at once
@@ -41,13 +43,13 @@ export function maybeDrop(type, x, y, random) {
   return { x, y, kind: pickKind(random), age: 0 };
 }
 
-// Gives the game the power-up `kind`. Timed ones start over (they don't add up).
+// Gives the game the power-up `kind`. Timed ones and the shield start over (they don't add up).
 export function collect(game, kind) {
   const { lasts } = POWER_UPS[kind];
   if (lasts) game.power[kind] = lasts;
   else if (kind === 'shield') game.power.shield = true;
-  else if (game.lives < MAX_LIVES) game.lives += 1;
-  else game.score += LIFE_AT_CAP_POINTS;
+  else if (game.health < MAX_HEALTH) game.health = Math.min(MAX_HEALTH, game.health + REPAIR);
+  else game.score += REPAIR_AT_FULL_POINTS;
   game.events.push({ type: 'power', kind });
 }
 

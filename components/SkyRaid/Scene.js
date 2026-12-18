@@ -2,21 +2,21 @@
 
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Object3D, SphereGeometry } from 'three';
+import { ConeGeometry, Object3D, SphereGeometry } from 'three';
 
 import { Backdrop } from './Backdrop';
+import { BossShip } from './BossShip';
 import { EnemyFleet } from './EnemyFleet';
 import { Explosions } from './Explosions';
 import { Pickups } from './Pickups';
 import { RULES, stepGame } from './engine';
+import { shakeAt } from './shake';
 import { usePointerTarget } from './hooks/usePointerTarget';
 import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion';
 import { PlayerShip } from './models/PlayerShip';
 
 const MAX_SHOTS = 128;
 const MAX_BANK = 0.6; // rad (~35°): how far the plane rolls into a turn at full sideways speed
-// A hit shakes the plane for a moment, hard at first and dying out (drawn only: the hitbox stays).
-const SHAKE = { for: 0.45, amount: 0.18, roll: 0.35 }; // s, world units, rad
 
 // Every shot is one instance of a single mesh: one draw, whatever their number, and
 // no React work per frame — their positions are written straight into the instance matrices.
@@ -39,27 +39,48 @@ const place = (mesh, items, z = 0) => {
   mesh.count = count;
   mesh.instanceMatrix.needsUpdate = true;
 };
+// The enemies' shots of one `kind`, each pointing where it flies (a missile reads as one).
+const placeShots = (mesh, shots, kind) => {
+  let n = 0;
+  for (const shot of shots) {
+    if (shot.kind !== kind || n >= mesh.instanceMatrix.count) continue;
+    dummy.position.set(shot.x, shot.y, 0);
+    dummy.rotation.set(0, 0, Math.atan2(shot.vy, shot.vx) - Math.PI / 2); // the cone's tip is +y
+    dummy.updateMatrix();
+    mesh.setMatrixAt(n++, dummy.matrix);
+  }
+  dummy.rotation.set(0, 0, 0);
+  mesh.count = n;
+  mesh.instanceMatrix.needsUpdate = true;
+};
 
 // What the game is told each frame (one object, reused).
 const input = { x: 0, y: 0, target: null, fire: false };
 
 // The playfield, drawn from the game state every frame. While `playing`, it also steps the game
 // with the keys (`keys`: { x, y, fire }) or the pointer, firing on its own if `autoFire`; plays
-// the step's sounds (sound.play) and reports score / lives / powers / level / time / end (onChange)
-// only when they change (times by the whole second, as the HUD shows them). `level` sets the sky.
+// the step's sounds (sound.play) and reports score / health / powers / level, its stage and the
+// boss's life / time / end (onChange) only when they change (times by the whole second, as the
+// HUD shows them). `level` sets the sky.
 export function Scene({ game, playing, level, keys, autoFire, sound, onChange }) {
   const plane = useRef(null);
-  const status = useRef({ throttle: 0, shield: false }); // for the plane's jets and shield bubble
+  // For the plane's jets, shield bubble and hit effects: s since the shield last broke and since
+  // damage last got through (game time: they freeze with the game).
+  const status = useRef({ throttle: 0, shield: false, since: { shieldDown: Infinity, hit: Infinity }, game: null });
   const fleet = useRef(null);
+  const boss = useRef(null);
   const blasts = useRef(null);
   const pickups = useRef(null);
   const shots = useRef(null);
   const enemyShots = useRef(null);
+  const missiles = useRef(null);
   const pointer = usePointerTarget(playing);
   const calm = usePrefersReducedMotion();
   const last = useRef(null);
 
   const shotGeometry = useMemo(() => new SphereGeometry(RULES.shotRadius, 8, 8), []);
+  // Longer and orange: worth more damage than a plain shot (damage.js), so it must look it.
+  const missileGeometry = useMemo(() => new ConeGeometry(RULES.shotRadius, RULES.shotRadius * 5, 8), []);
 
   useFrame((_, delta) => {
     const g = game.current;
@@ -71,37 +92,59 @@ export function Scene({ game, playing, level, keys, autoFire, sound, onChange })
       input.y = keys.current.y;
       input.target = pointer.target.current;
       input.fire = autoFire || keys.current.fire || pointer.pressed.current;
-      stepGame(g, input, delta);
-      for (const event of g.events) sound.play(event);
+      stepGame(g, input, delta * (g.cheats?.speed ?? 1)); // a debug session can slow it down or speed it up
     }
-    // Shaken for a moment after a hit (not with reduced motion: the blinking already says it).
-    const since = RULES.invulnerableFor - g.invulnerable;
-    const shake = !calm && g.invulnerable > 0 && since < SHAKE.for ? 1 - since / SHAKE.for : 0;
-    plane.current.position.set(
-      g.player.x + shake * SHAKE.amount * Math.sin(since * 70),
-      g.player.y + shake * SHAKE.amount * Math.sin(since * 53 + 1),
-      0,
-    );
+    const { since } = status.current;
+    if (status.current.game !== g) { // a new game: nothing has happened in it yet
+      status.current.game = g;
+      for (const key in since) since[key] = Infinity;
+    }
+    if (playing) {
+      for (const key in since) since[key] += Math.min(delta * (g.cheats?.speed ?? 1), RULES.maxStep);
+      for (const event of g.events) {
+        sound.play(event);
+        if (event.type in since) since[event.type] = 0;
+      }
+    }
+    // Shaken for a moment after damage gets through (shake.js; the shield's bubble shows its hits instead).
+    const hurt = since.hit;
+    const shake = shakeAt(hurt, calm);
+    plane.current.position.set(g.player.x + shake.x, g.player.y + shake.y, 0);
     // Rolls into the turn: right wing down when flying right (the velocity is already eased).
-    plane.current.rotation.y = (g.player.vx / RULES.playerSpeed) * MAX_BANK + shake * SHAKE.roll * Math.sin(since * 61);
+    plane.current.rotation.y = (g.player.vx / RULES.playerSpeed) * MAX_BANK + shake.roll;
     status.current.throttle = g.player.vy / RULES.playerSpeed;
     status.current.shield = g.power.shield;
-    // Gone once it's down; blinks while it can't be hit.
-    plane.current.visible = g.wreck === 0 && (g.invulnerable === 0 || Math.floor(g.invulnerable * 10) % 2 === 0);
+    // Gone once it's down; blinks while it's safe after damage got through (not after the shield held).
+    plane.current.visible = g.wreck === 0 && (hurt >= RULES.invulnerableFor || Math.floor(hurt * 10) % 2 === 0);
     fleet.current.draw(g.enemies);
+    boss.current.draw(g.boss, calm);
     blasts.current.draw(g.blasts, calm);
     pickups.current.draw(g.pickups, calm);
     place(shots.current, g.shots);
-    place(enemyShots.current, g.enemyShots);
+    placeShots(enemyShots.current, g.enemyShots, 'shot');
+    placeShots(missiles.current, g.enemyShots, 'missile');
     const triple = Math.ceil(g.power.triple);
     const rapid = Math.ceil(g.power.rapid);
     const { shield } = g.power;
+    const health = Math.ceil(g.health);
     const seconds = Math.floor(g.time);
+    const stageSeconds = Math.floor(g.stageTime);
+    const bossHp = g.boss?.hp ?? 0;
     const seen = last.current;
-    if (!seen || g.score !== seen.score || g.lives !== seen.lives || g.over !== seen.over
-      || seconds !== seen.seconds || g.level !== seen.level
-      || triple !== seen.powers.triple || rapid !== seen.powers.rapid || shield !== seen.powers.shield) {
-      last.current = { score: g.score, lives: g.lives, over: g.over, seconds, level: g.level, powers: { triple, rapid, shield } };
+    if (!seen || g.score !== seen.score || health !== seen.health || g.over !== seen.over
+      || seconds !== seen.seconds || g.level !== seen.level || g.stage !== seen.stage || stageSeconds !== seen.stageSeconds
+      || bossHp !== seen.boss.hp || triple !== seen.powers.triple || rapid !== seen.powers.rapid || shield !== seen.powers.shield) {
+      last.current = {
+        score: g.score,
+        health,
+        over: g.over,
+        seconds,
+        level: g.level,
+        stage: g.stage,
+        stageSeconds,
+        boss: { hp: bossHp, max: g.boss?.maxHp ?? 0 },
+        powers: { triple, rapid, shield },
+      };
       onChange(last.current);
     }
   });
@@ -113,10 +156,12 @@ export function Scene({ game, playing, level, keys, autoFire, sound, onChange })
       <Backdrop playing={playing} calm={calm} level={level} />
       <PlayerShip ref={plane} calm={calm} status={status} />
       <EnemyFleet ref={fleet} />
+      <BossShip ref={boss} />
       <Pickups ref={pickups} />
       <Explosions ref={blasts} />
       <Swarm ref={shots} geometry={shotGeometry} color="#fde047" emissive="#facc15" max={MAX_SHOTS} />
       <Swarm ref={enemyShots} geometry={shotGeometry} color="#f472b6" emissive="#db2777" max={MAX_SHOTS} />
+      <Swarm ref={missiles} geometry={missileGeometry} color="#fb923c" emissive="#ea580c" max={MAX_SHOTS} />
     </>
   );
 }

@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { createGame, FIELD, RULES, stepGame } from '@/components/SkyRaid/engine';
 import { makeEnemy } from '@/components/SkyRaid/enemies';
-import { DROP_CHANCE, LIFE_AT_CAP_POINTS, maybeDrop, MAX_LIVES, PICKUP, POWER_UPS, RAPID_RATE, SHIELD_GRACE } from '@/components/SkyRaid/powerUps';
+import { DAMAGE, MAX_HEALTH } from '@/components/SkyRaid/damage';
+import { DROP_CHANCE, maybeDrop, PICKUP, POWER_UPS, RAPID_RATE, REPAIR, REPAIR_AT_FULL_POINTS, SHIELD_GRACE } from '@/components/SkyRaid/powerUps';
 
 const run = (game, seconds, input = {}) => {
   for (let i = 0; i < Math.round(seconds * 60); i++) stepGame(game, input, 1 / 60);
@@ -84,36 +85,42 @@ describe('Sky Raid power-ups', () => {
     expect(game.power.rapid).toBeCloseTo(POWER_UPS.rapid.lasts, 1);
   });
 
-  it('the shield takes a hit instead of a life, then the plane is safe for a moment', () => {
+  it('the shield takes one whole hit instead of health, whatever its damage, and goes', () => {
     const game = quietGame();
     game.power.shield = true;
-    game.enemyShots.push({ x: 0, y: RULES.playerY, vx: 0, vy: 0 });
+    const shotAt = (kind) => game.enemyShots.push({ x: game.player.x, y: game.player.y, vx: 0, vy: 0, kind });
+    shotAt('missile');
     stepGame(game, {}, 1 / 60);
-    expect(game.lives).toBe(RULES.lives);
+    expect(game.health).toBe(MAX_HEALTH); // none of it on health
     expect(game.power.shield).toBe(false);
     expect(game.invulnerable).toBeCloseTo(SHIELD_GRACE, 1);
-    expect(game.events).toContainEqual({ type: 'shield' });
+    expect(game.events.map((e) => e.type)).toEqual(['shieldDown']); // its own sound, not a hit's
     run(game, SHIELD_GRACE + 0.1);
-    game.enemyShots.push({ x: game.player.x, y: game.player.y, vx: 0, vy: 0 });
+    shotAt('shot');
     stepGame(game, {}, 1 / 60);
-    expect(game.lives).toBe(RULES.lives - 1); // the next hit costs a life again
+    expect(game.health).toBe(MAX_HEALTH - DAMAGE.shot); // the next hit is on health again
+    expect(game.events.map((e) => e.type)).toEqual(['hit']);
+    expect(game.invulnerable).toBeCloseTo(RULES.invulnerableFor, 1);
   });
 
-  it('an extra life, up to a cap; at the cap, points instead', () => {
+  it('a repair gives back health, never above full; at full, points instead', () => {
     const game = quietGame();
-    onPlane(game, 'life');
+    game.health = 50;
+    onPlane(game, 'repair');
     stepGame(game, {}, 1 / 60);
-    expect(game.lives).toBe(RULES.lives + 1);
-    game.lives = MAX_LIVES;
-    onPlane(game, 'life');
+    expect(game.health).toBe(50 + REPAIR);
+    game.health = MAX_HEALTH - 5;
+    onPlane(game, 'repair');
     stepGame(game, {}, 1 / 60);
-    expect(game.lives).toBe(MAX_LIVES);
-    expect(game.score).toBe(LIFE_AT_CAP_POINTS);
+    expect(game.health).toBe(MAX_HEALTH);
+    onPlane(game, 'repair');
+    stepGame(game, {}, 1 / 60);
+    expect(game.score).toBe(REPAIR_AT_FULL_POINTS);
   });
 
   it('a plane that is down takes nothing', () => {
     const game = Object.assign(quietGame(), { wreck: 1 });
-    onPlane(game, 'life');
+    onPlane(game, 'repair');
     stepGame(game, {}, 1 / 60);
     expect(game.pickups).toHaveLength(1);
   });

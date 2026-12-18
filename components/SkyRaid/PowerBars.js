@@ -2,9 +2,10 @@ import { POWER_UPS } from './powerUps';
 import { POWER_UP_COLORS } from './models/powerUpModels';
 
 // The timed powers the plane has now, bottom left: each named, with a bar emptying as it wears off
-// (a progressbar for screen readers, its value in seconds). The shield isn't timed: the HUD shows
-// it as a bubble around the hearts instead. The bars get a new width once a second and slide to it linearly over that second, so
-// they empty smoothly without the page redrawing every frame; with reduced motion they just step.
+// (a progressbar for screen readers, its value in seconds). The shield isn't timed: it shows as a
+// bubble around the health bar (HealthBar). The bars get a new width once a second and slide to
+// it linearly over that second, so they empty smoothly without the page redrawing every frame;
+// with reduced motion they just step.
 // powers: { triple, rapid }, whole seconds left.
 function Bar({ t, kind, seconds }) {
   const { lasts } = POWER_UPS[kind];

@@ -7,7 +7,7 @@
 export const SOUNDS = {
   shot: [{ wave: 'square', from: 1400, to: 600, duration: 0.07, volume: 0.035 }],
   armor: [{ wave: 'square', from: 320, to: 200, duration: 0.06, volume: 0.07 }], // a tough enemy hit, still flying
-  hit: [ // the player loses a life
+  hit: [ // damage gets through to health: harsh and low
     { wave: 'sawtooth', from: 520, to: 80, duration: 0.4, volume: 0.1 },
     { wave: 'noise', from: 3000, to: 300, duration: 0.25, volume: 0.15 },
   ],
@@ -15,19 +15,30 @@ export const SOUNDS = {
     { wave: 'triangle', from: 520, to: 1040, duration: 0.14, volume: 0.1 },
     { wave: 'triangle', from: 780, to: 1560, duration: 0.2, volume: 0.07 },
   ],
-  shield: [ // the shield takes a hit and goes
-    { wave: 'sine', from: 900, to: 180, duration: 0.3, volume: 0.12 },
-    { wave: 'noise', from: 4000, to: 700, duration: 0.2, volume: 0.1 },
+  shieldDown: [ // the shield takes a hit and breaks: glass shattering, then a falling tone, nothing like a hit
+    { wave: 'noise', from: 9000, to: 2500, duration: 0.25, volume: 0.14 },
+    { wave: 'sine', from: 900, to: 180, duration: 0.35, volume: 0.12, at: 0.04 },
   ],
   level: [ // a new level: three rising notes
     { wave: 'triangle', from: 523, to: 523, duration: 0.16, volume: 0.1 },
     { wave: 'triangle', from: 659, to: 659, duration: 0.16, volume: 0.1, at: 0.12 },
     { wave: 'triangle', from: 784, to: 784, duration: 0.3, volume: 0.1, at: 0.24 },
   ],
+  boss: [ // the boss comes in: a two-tone alarm
+    { wave: 'sawtooth', from: 440, to: 440, duration: 0.22, volume: 0.06 },
+    { wave: 'sawtooth', from: 330, to: 330, duration: 0.22, volume: 0.06, at: 0.25 },
+    { wave: 'sawtooth', from: 440, to: 440, duration: 0.22, volume: 0.06, at: 0.5 },
+    { wave: 'sawtooth', from: 330, to: 330, duration: 0.3, volume: 0.06, at: 0.75 },
+  ],
   blast: [{ wave: 'noise', from: 2400, to: 160, duration: 0.35, volume: 0.22 }],
   bigBlast: [ // a heavy goes down
     { wave: 'noise', from: 1800, to: 90, duration: 0.7, volume: 0.3 },
     { wave: 'sine', from: 110, to: 35, duration: 0.6, volume: 0.35 },
+  ],
+  bossBlast: [ // the boss goes down: a long rumble, and a second blow
+    { wave: 'noise', from: 1600, to: 50, duration: 1.5, volume: 0.32 },
+    { wave: 'sine', from: 90, to: 25, duration: 1.4, volume: 0.4 },
+    { wave: 'noise', from: 2400, to: 120, duration: 0.6, volume: 0.22, at: 0.35 },
   ],
   crash: [ // the player's plane goes down
     { wave: 'noise', from: 2000, to: 60, duration: 1.2, volume: 0.32 },
@@ -39,5 +50,6 @@ export const SOUNDS = {
 export function soundFor(event) {
   if (event.type !== 'blast') return event.type;
   if (event.kind === 'player') return 'crash';
+  if (event.kind === 'boss') return 'bossBlast';
   return event.kind === 'heavy' ? 'bigBlast' : 'blast';
 }

@@ -7,7 +7,9 @@ test.describe('Sky Raid', () => {
     await page.goto('/sky-raid');
     await expect(game(page).locator('canvas')).toBeVisible(); // three.js loaded, WebGL drawing
     await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
-    await expect(page.getByTestId('sky-raid-lives')).toHaveAttribute('aria-label', '3 lives');
+    const health = page.getByRole('meter', { name: 'Health' });
+    await expect(health).toHaveAttribute('aria-valuenow', '100');
+    await expect(health).toHaveAttribute('aria-valuetext', '100 of 100');
     await expect(page.getByTestId('sky-raid-level')).toHaveText('Level 1 · 0:00');
 
     await page.getByRole('button', { name: 'Start' }).click();
@@ -39,28 +41,34 @@ test.describe('Sky Raid', () => {
     await expect(page.getByRole('button', { name: 'Start' })).toBeHidden();
   });
 
-  test('full screen from its button, paused or playing; leaving it pauses the game', async ({ page }) => {
+  test('full screen from the settings, before starting or paused; leaving it pauses the game', async ({ page }) => {
     const fullscreenIsGame = () => page.evaluate(() => document.fullscreenElement?.getAttribute('role') === 'application');
+    const fullScreen = page.getByRole('switch', { name: 'Full screen' });
     await page.goto('/sky-raid');
     await expect(game(page).locator('canvas')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Full screen' })).toHaveCount(0); // not in the play area
 
-    await page.getByRole('button', { name: 'Full screen' }).click(); // before starting
+    await page.getByRole('button', { name: 'Settings' }).click(); // before starting
+    await fullScreen.click();
     await expect.poll(fullscreenIsGame).toBe(true);
-    await expect(game(page)).toBeFocused(); // back to the game, so the keys work
+    await expect(fullScreen).toHaveAttribute('aria-checked', 'true');
+    await expect(fullScreen).toBeFocused(); // focus stays in the settings
+    await page.getByRole('button', { name: 'Back' }).click();
     await page.getByRole('button', { name: 'Start' }).click();
-    await page.keyboard.press('Space'); // a key on the game, not a second press of the button
     await expect.poll(fullscreenIsGame).toBe(true);
 
     // The browser's Esc ends full screen without the page seeing the key: the game pauses.
     await page.evaluate(() => document.exitFullscreen());
     await expect.poll(fullscreenIsGame).toBe(false);
     await expect(page.getByText('Paused')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Full screen' })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Full screen' }).click(); // paused: it stays paused
+    await page.getByRole('button', { name: 'Settings' }).click(); // paused: it stays paused
+    await expect(fullScreen).toHaveAttribute('aria-checked', 'false');
+    await fullScreen.click();
     await expect.poll(fullscreenIsGame).toBe(true);
-    await page.getByRole('button', { name: 'Exit full screen' }).click();
+    await fullScreen.click();
     await expect.poll(fullscreenIsGame).toBe(false);
+    await page.getByRole('button', { name: 'Back' }).click();
     await expect(page.getByText('Paused')).toBeVisible();
   });
 
@@ -69,10 +77,12 @@ test.describe('Sky Raid', () => {
       Object.defineProperty(Document.prototype, 'fullscreenEnabled', { get: () => false });
     });
     await page.goto('/sky-raid');
-    await page.getByRole('button', { name: 'Start' }).click();
-    await page.getByRole('button', { name: 'Full screen' }).click();
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('switch', { name: 'Full screen' }).click();
     await expect(game(page)).toHaveClass(/fixed/);
     expect(await page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false); // not the native API
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: 'Start' }).click();
 
     await page.keyboard.press('Escape');
     await expect(game(page)).not.toHaveClass(/fixed/);
@@ -123,17 +133,23 @@ test.describe('Sky Raid', () => {
     await expect(page.getByRole('status')).toHaveText('Level 3');
   });
 
-  test('the sound button and M switch the sound, and it is remembered', async ({ page }) => {
+  test('the sound switch in the settings and M switch the sound, and it is remembered', async ({ page }) => {
     await page.goto('/sky-raid');
-    const sound = page.getByRole('button', { name: 'Sound' });
-    await expect(sound).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'Sound' })).toHaveCount(0); // not in the play area
+    const sound = page.getByRole('switch', { name: 'Sound' });
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await expect(sound).toHaveAttribute('aria-checked', 'true');
     await sound.click();
-    await expect(sound).toHaveAttribute('aria-pressed', 'false');
+    await expect(sound).toHaveAttribute('aria-checked', 'false');
     await page.reload();
-    await expect(sound).toHaveAttribute('aria-pressed', 'false');
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await expect(sound).toHaveAttribute('aria-checked', 'false');
+    await page.getByRole('button', { name: 'Back' }).click();
     await page.getByRole('button', { name: 'Start' }).click();
     await page.keyboard.press('m');
-    await expect(sound).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('p');
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await expect(sound).toHaveAttribute('aria-checked', 'true');
   });
 
   test('the best score is remembered and shown on the start screen; a broken one is ignored', async ({ page }) => {

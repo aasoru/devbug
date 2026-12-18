@@ -21,6 +21,7 @@ const LOOK = {
   diver: { color: '#c084fc', size: 0.8, sparks: 8 },
   heavy: { color: '#fbbf24', size: 1.4, sparks: 14 },
   player: { color: '#7dd3fc', size: 1.8, sparks: 16 },
+  boss: { color: '#f87171', size: 2.2, sparks: 16 }, // big, but one blast that fades: never a flash
 };
 const MAX_BLASTS = 32;
 const MAX_GLOWS = MAX_BLASTS * 2; // halo + core

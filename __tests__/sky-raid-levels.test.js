@@ -1,21 +1,22 @@
 import { describe, it, expect } from 'vitest';
 import { createGame, stepGame } from '@/components/SkyRaid/engine';
 import { ENEMY_TYPES } from '@/components/SkyRaid/enemies';
-import { FASTEST_SPAWN, LEVEL_LENGTH, LEVELS, levelAt, levelRules, LULL } from '@/components/SkyRaid/levels';
+import { FASTEST_SPAWN, LEVEL_LENGTH, LEVELS, levelRules, LULL } from '@/components/SkyRaid/levels';
 
 const run = (game, seconds) => {
   for (let i = 0; i < Math.round(seconds * 60); i++) stepGame(game, {}, 1 / 60);
   return game;
 };
+// Brings the boss down with one last shot right on it, once it's on the field (above it, it
+// can't be hit).
+const finishBoss = (game) => {
+  while (game.boss.entering) stepGame(game, {}, 1 / 60);
+  game.boss.hp = 1;
+  game.shots.push({ x: game.boss.x, y: game.boss.y, vx: 0 });
+  stepGame(game, {}, 1 / 60);
+};
 
 describe('Sky Raid levels', () => {
-  it('a new level every minute', () => {
-    expect(levelAt(0)).toBe(1);
-    expect(levelAt(LEVEL_LENGTH - 0.01)).toBe(1);
-    expect(levelAt(LEVEL_LENGTH)).toBe(2);
-    expect(levelAt(5 * LEVEL_LENGTH + 1)).toBe(6);
-  });
-
   it('each level sends at least the kinds the one before did, and more often', () => {
     for (let level = 2; level <= LEVELS.length + 3; level++) {
       const before = levelRules(level - 1);
@@ -28,13 +29,14 @@ describe('Sky Raid levels', () => {
     expect(levelRules(1000).spawnEvery).toBe(FASTEST_SPAWN); // faster for ever, down to a floor
   });
 
-  it('the game moves up a level each minute, says so, and starts it with a lull', () => {
-    const game = Object.assign(createGame(7), { lives: 1e6 }); // it must not end before the minute
-    run(game, LEVEL_LENGTH - 1 / 60);
-    expect(game.level).toBe(1);
-    stepGame(game, {}, 1 / 60);
-    stepGame(game, {}, 1 / 60);
+  it('after a minute comes the boss; the game moves up a level once it is down, says so, and starts it with a lull', () => {
+    const game = Object.assign(createGame(7), { health: 1e6 }); // it must not end on the way
+    run(game, LEVEL_LENGTH + 30); // a minute of waves, and half a minute of boss left alone
+    expect(game.level).toBe(1); // no new level while the boss is on, however long it takes
+    finishBoss(game);
     expect(game.level).toBe(2);
+    expect(game.stage).toBe('wave');
+    expect(game.stageTime).toBe(0); // the level's minute starts over
     expect(game.events).toContainEqual({ type: 'level', level: 2 });
     expect(game.nextSpawn).toBeGreaterThan(LULL - 0.1);
 
@@ -54,13 +56,15 @@ describe('Sky Raid levels', () => {
   });
 
   it('a game can start at any level, and moves up from there', () => {
-    expect(levelAt(0, 3)).toBe(3);
-    expect(levelAt(LEVEL_LENGTH + 1, 3)).toBe(4);
-    const game = createGame(5, { level: 4 });
+    const game = Object.assign(createGame(5, { level: 4 }), { health: 1e6 });
     expect(game.level).toBe(4);
     run(game, 10);
     expect(game.level).toBe(4); // no level change (nor lull) at the start
     expect(game.enemies.length).toBeGreaterThan(0);
+    run(game, LEVEL_LENGTH - 10 + 0.1); // whole 1/60 s steps add up to a hair under the minute
+    expect(game.boss.level).toBe(4); // its own level's boss
+    finishBoss(game);
+    expect(game.level).toBe(5);
   });
 
   it('a level only sends its own kinds of enemy', () => {

@@ -96,8 +96,11 @@ for (const scheme of ['light', 'dark']) {
       await expectAccessible(page, 'sky raid playing');
       await page.keyboard.press('p');
       await expectAccessible(page, 'sky raid paused');
-      await page.getByRole('button', { name: 'Full screen' }).click();
-      await expect(page.getByRole('button', { name: 'Exit full screen' })).toBeVisible();
+      await page.getByRole('button', { name: 'Settings' }).click();
+      await page.getByRole('switch', { name: 'Full screen' }).click();
+      await expect(page.getByRole('switch', { name: 'Full screen' })).toHaveAttribute('aria-checked', 'true');
+      await expectAccessible(page, 'sky raid full screen settings');
+      await page.getByRole('button', { name: 'Back' }).click();
       await expectAccessible(page, 'sky raid full screen');
     });
 

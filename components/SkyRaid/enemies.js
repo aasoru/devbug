@@ -3,22 +3,23 @@
 // Each type plays differently on purpose, so a wave is something to read, not only to dodge:
 //   dart   — fast and straight, rarely fires: the bread and butter
 //   weaver — swings from side to side: hard to line up
-//   diver  — comes in slowly, then chases the player for a while: slower than the plane and
-//            turning only so fast, so a sharp break shakes it off
+//   diver  — chases the player from the moment it shows up, for a while: slower than the plane
+//            and turning only so fast, so a sharp break shakes it off
 //   heavy  — slow and tough, fires at the player: take it down before it fills the screen
+
+// A diver chases the player as soon as it shows up at the top, at `speed` (well under the
+// player's), turning at most `turn` rad/s toward it, for `chase` seconds; then it flies on straight
+// and leaves (it doesn't circle the field for ever).
+const DIVE = { speed: 6.5, turn: 1.8, chase: 3 };
 
 export const ENEMY_TYPES = {
   dart: { radius: 0.45, hp: 1, points: 100, speed: [2.6, 3.8], fireEvery: [2.2, 3.6], aimed: false, weight: 5 },
   weaver: { radius: 0.5, hp: 1, points: 150, speed: [1.8, 2.4], fireEvery: [1.6, 2.6], aimed: false, weight: 3 },
-  diver: { radius: 0.42, hp: 1, points: 200, speed: [1.4, 1.8], fireEvery: null, aimed: false, weight: 2 },
+  diver: { radius: 0.42, hp: 1, points: 200, speed: [DIVE.speed, DIVE.speed], fireEvery: null, aimed: false, weight: 2 },
   heavy: { radius: 0.8, hp: 4, points: 400, speed: [0.9, 1.2], fireEvery: [1.5, 2.3], aimed: true, weight: 1 },
 };
 
 const WEAVE = { amplitude: 1.6, frequency: 1.8 }; // world units, rad/s
-// A diver starts chasing below `at`, at `speed` (well under the player's), turning at most `turn`
-// rad/s toward it, for `chase` seconds; then it flies on straight and leaves (it doesn't circle the
-// field for ever).
-const DIVE = { at: 2.5, speed: 6.5, turn: 1.8, chase: 3 };
 export const ENEMY_SHOT_SPEED = 6;
 export const HIT_FLASH = 0.12; // s a tough enemy shows it was hit without going down
 
@@ -67,7 +68,7 @@ export function moveEnemy(enemy, player, dt) {
     enemy.x = enemy.centre + WEAVE.amplitude * Math.sin(phase);
     enemy.vx = WEAVE.amplitude * WEAVE.frequency * Math.cos(phase); // so the scene can bank it into the swing
   } else if (enemy.type === 'diver') {
-    if (!enemy.diving && enemy.y < DIVE.at) {
+    if (!enemy.diving) { // its first move: it's just showing up
       enemy.diving = true;
       enemy.chase = DIVE.chase;
       const heading = Math.atan2(player.y - enemy.y, player.x - enemy.x); // starts at the player
@@ -95,14 +96,15 @@ function steer(enemy, player, maxTurn) {
 }
 
 // Counts down an enemy's fire timer by dt; when it runs out with the enemy on a field `halfH`
-// high, returns the shot it fires (rare enough that a new object is fine), else null. Straight
-// down for most; a heavy aims at the player. Enemies that never fire keep fireIn at Infinity.
+// high, returns the shot it fires (rare enough that a new object is fine), else null. A plain
+// shot straight down for most; a heavy fires a missile at the player (more damage, damage.js).
+// Enemies that never fire keep fireIn at Infinity.
 export function enemyFire(enemy, player, dt, random, halfH) {
   enemy.fireIn -= dt;
   if (enemy.fireIn > 0 || enemy.y >= halfH) return null;
   const { fireEvery, aimed, radius } = ENEMY_TYPES[enemy.type];
   enemy.fireIn += between(random, fireEvery);
-  const shot = { x: enemy.x, y: enemy.y - radius, vx: 0, vy: -ENEMY_SHOT_SPEED };
+  const shot = { x: enemy.x, y: enemy.y - radius, vx: 0, vy: -ENEMY_SHOT_SPEED, kind: aimed ? 'missile' : 'shot' };
   if (aimed) {
     const dx = player.x - shot.x;
     const dy = player.y - shot.y;

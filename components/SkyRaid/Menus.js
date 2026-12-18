@@ -32,13 +32,16 @@ export function StartMenu({ t, autoFire, best, startLevel, onStartLevel, onStart
   );
 }
 
-export function PauseMenu({ t, onResume, onOpenSettings, onQuit, settingsRef }) {
+// onOpenDebug: only in development (the debug tools never reach the site); it's English only,
+// like the panel it opens.
+export function PauseMenu({ t, onResume, onOpenSettings, onOpenDebug, onQuit, settingsRef, debugRef }) {
   return (
     <>
       <Title>{t('paused')}</Title>
       <Actions>
         <Button variant="secondary" onClick={onResume}>{t('resume')}</Button>
         <Button variant="secondary" ref={settingsRef} onClick={onOpenSettings}>{t('settings')}</Button>
+        {onOpenDebug && <Button variant="secondary" ref={debugRef} onClick={onOpenDebug} lang="en">Debug</Button>}
         <Button variant="secondary" onClick={onQuit}>{t('quitToMenu')}</Button>
       </Actions>
     </>

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { blastLife, createGame, FIELD, makeRandom, RULES, stepGame } from '@/components/SkyRaid/engine';
+import { DAMAGE, MAX_HEALTH } from '@/components/SkyRaid/damage';
 import { ENEMY_TYPES, makeEnemy } from '@/components/SkyRaid/enemies';
 
 // Runs the game for `seconds` at 60 steps a second with the same input.
@@ -118,11 +119,11 @@ describe('Sky Raid', () => {
     expect(types(heavy)).toEqual(['armor']);
 
     const hit = quietGame();
-    hit.enemyShots.push({ x: 0, y: RULES.playerY, vx: 0, vy: 0 });
+    hit.enemyShots.push({ x: 0, y: RULES.playerY, vx: 0, vy: 0, kind: 'shot' });
     stepGame(hit, {}, 1 / 60);
     expect(types(hit)).toEqual(['hit']);
 
-    const last = Object.assign(quietGame(), { lives: 1 });
+    const last = Object.assign(quietGame(), { health: 1 });
     last.enemies.push(dart(0, RULES.playerY));
     stepGame(last, {}, 1 / 60);
     expect(types(last)).toEqual(['dart', 'player']); // the dart it rammed, then the plane
@@ -150,30 +151,60 @@ describe('Sky Raid', () => {
     expect(shooter.enemyShots[0].y).toBeLessThan(5);
   });
 
-  it('a hit costs a life, then the player is safe for a moment', () => {
+  it('a hit takes its damage from health, then the player is safe for a moment', () => {
     const game = quietGame();
     game.nextShot = Infinity;
-    game.enemyShots.push({ x: 0, y: RULES.playerY + 0.3, vx: 0, vy: -6 }, { x: 0, y: RULES.playerY + 0.5, vx: 0, vy: -6 });
+    game.enemyShots.push({ x: 0, y: RULES.playerY + 0.3, vx: 0, vy: -6, kind: 'shot' }, { x: 0, y: RULES.playerY + 0.5, vx: 0, vy: -6, kind: 'shot' });
     stepGame(game, {}, 1 / 60);
-    expect(game.lives).toBe(RULES.lives - 1);
+    expect(game.health).toBe(MAX_HEALTH - DAMAGE.shot);
     expect(game.invulnerable).toBeGreaterThan(0);
     run(game, 0.2); // the second shot passes through while safe
-    expect(game.lives).toBe(RULES.lives - 1);
+    expect(game.health).toBe(MAX_HEALTH - DAMAGE.shot);
   });
 
-  it('ramming an enemy also costs a life, and the enemy goes', () => {
+  it('each attack does its own damage: a missile more than a shot, ramming more still', () => {
+    const hitBy = (setUp) => {
+      const game = quietGame();
+      game.nextShot = Infinity;
+      setUp(game);
+      stepGame(game, {}, 1 / 60);
+      return MAX_HEALTH - game.health;
+    };
+    const shot = hitBy((g) => g.enemyShots.push({ x: 0, y: RULES.playerY, vx: 0, vy: 0, kind: 'shot' }));
+    const missile = hitBy((g) => g.enemyShots.push({ x: 0, y: RULES.playerY, vx: 0, vy: 0, kind: 'missile' }));
+    const ram = hitBy((g) => g.enemies.push(dart(0, RULES.playerY)));
+    expect([shot, missile, ram]).toEqual([DAMAGE.shot, DAMAGE.missile, DAMAGE.ram]);
+    expect(shot).toBeLessThan(missile);
+    expect(missile).toBeLessThan(ram);
+    // Hit by several things at once, the worst one counts, not the sum.
+    const both = hitBy((g) => {
+      g.enemyShots.push({ x: 0, y: RULES.playerY, vx: 0, vy: 0, kind: 'missile' });
+      g.enemies.push(dart(0, RULES.playerY));
+    });
+    expect(both).toBe(DAMAGE.ram);
+  });
+
+  it('a heavy fires missiles; a dart, plain shots', () => {
+    const game = quietGame();
+    game.nextShot = Infinity;
+    game.enemies.push(dart(3, 5, 0.1), { ...makeEnemy('heavy', () => 0.5, FIELD.width / 2, FIELD.height / 2), x: -3, y: 5, vy: 0, fireIn: 0.1 });
+    run(game, 0.3);
+    expect(game.enemyShots.map((s) => s.kind).sort()).toEqual(['missile', 'shot']);
+  });
+
+  it('ramming an enemy also does damage, and the enemy goes', () => {
     const game = quietGame();
     game.nextShot = Infinity;
     game.enemies.push(dart(0, RULES.playerY));
     stepGame(game, {}, 1 / 60);
-    expect(game.lives).toBe(RULES.lives - 1);
+    expect(game.health).toBe(MAX_HEALTH - DAMAGE.ram);
     expect(game.enemies).toHaveLength(0);
   });
 
   it('a hit keeps the player safe for 2 s, no more', () => {
     const game = quietGame();
     game.nextShot = Infinity;
-    game.enemyShots.push({ x: 0, y: RULES.playerY, vx: 0, vy: 0 });
+    game.enemyShots.push({ x: 0, y: RULES.playerY, vx: 0, vy: 0, kind: 'shot' });
     stepGame(game, {}, 1 / 60);
     run(game, 1.9);
     expect(game.invulnerable).toBeGreaterThan(0);
@@ -197,13 +228,13 @@ describe('Sky Raid', () => {
     expect(rammed.blasts.map((b) => b.kind)).toEqual(['dart']);
   });
 
-  it('the last life brings the plane down: it blows up, the game plays on a moment, then ends', () => {
+  it('at no health the plane goes down: it blows up, the game plays on a moment, then ends', () => {
     const game = quietGame();
     game.nextShot = Infinity;
-    game.lives = 1;
-    game.enemyShots.push({ x: 0, y: RULES.playerY, vx: 0, vy: -6 });
+    game.health = DAMAGE.shot - 1;
+    game.enemyShots.push({ x: 0, y: RULES.playerY, vx: 0, vy: -6, kind: 'shot' });
     stepGame(game, {}, 1 / 60);
-    expect(game.lives).toBe(0);
+    expect(game.health).toBe(0); // never below
     expect(game.over).toBe(false);
     expect(game.blasts.map((b) => b.kind)).toEqual(['player']);
     game.enemies.push(dart(3, 4));

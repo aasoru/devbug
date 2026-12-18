@@ -6,10 +6,11 @@ const START = ['Enter', ' '];
 const AUTO_FIRE = ['f', 'F'];
 const SOUND = ['m', 'M'];
 
-// key: KeyboardEvent.key; phase: 'menu' | 'playing' | 'paused' | 'over'.
-export function keyAction(key, { phase, settingsOpen }) {
-  // Open settings are like a dialog: Esc closes them, the game's other keys wait.
-  if (settingsOpen) return key === 'Escape' ? 'closeSettings' : null;
+// key: KeyboardEvent.key; phase: 'menu' | 'playing' | 'paused' | 'over'; panel: the panel open
+// over the menus ('settings', 'debug'), if any.
+export function keyAction(key, { phase, panel }) {
+  // An open panel is like a dialog: Esc closes it, the game's other keys wait.
+  if (panel) return key === 'Escape' ? 'closePanel' : null;
   if (AUTO_FIRE.includes(key)) return 'toggleAutoFire';
   if (SOUND.includes(key)) return 'toggleSound';
   if (START.includes(key)) {

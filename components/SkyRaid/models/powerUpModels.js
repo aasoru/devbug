@@ -1,12 +1,12 @@
-import { ConeGeometry, Shape, TorusGeometry } from 'three';
+import { ConeGeometry, TorusGeometry } from 'three';
 
 import { ball, merge, mirror, plate } from './parts';
 
 // The power-ups as they fall, built in code like the ships: each one a shape that says what it
-// does, not only a colour (three arrowheads fanning out, a double chevron, a ring, a heart), so
+// does, not only a colour (three arrowheads fanning out, a double chevron, a ring, a cross), so
 // they read apart for everyone. About 0.6 across; facing the camera (+z). One merged geometry each.
 
-export const POWER_UP_COLORS = { triple: '#f59e0b', rapid: '#06b6d4', shield: '#3b82f6', life: '#f43f5e' };
+export const POWER_UP_COLORS = { triple: '#f59e0b', rapid: '#06b6d4', shield: '#3b82f6', repair: '#f43f5e' };
 
 // Triple: three arrowheads fanning out, like its shots.
 function triple() {
@@ -36,15 +36,16 @@ function shield() {
   ]);
 }
 
-// Life: a heart.
-function life() {
-  const heart = new Shape();
-  heart.moveTo(0, -0.28);
-  heart.bezierCurveTo(-0.05, -0.2, -0.32, -0.05, -0.32, 0.1);
-  heart.bezierCurveTo(-0.32, 0.26, -0.12, 0.32, 0, 0.18);
-  heart.bezierCurveTo(0.12, 0.32, 0.32, 0.26, 0.32, 0.1);
-  heart.bezierCurveTo(0.32, -0.05, 0.05, -0.2, 0, -0.28);
-  return merge([[plate(heart, 0.12), POWER_UP_COLORS.life]]);
+// Repair: a cross (health back), with a bright centre.
+function repair() {
+  const arm = 0.09; // half the width of each bar
+  const reach = 0.3;
+  const cross = [[arm, -reach], [arm, -arm], [reach, -arm], [reach, arm], [arm, arm], [arm, reach],
+    [-arm, reach], [-arm, arm], [-reach, arm], [-reach, -arm], [-arm, -arm], [-arm, -reach]];
+  return merge([
+    [plate(cross, 0.12), POWER_UP_COLORS.repair],
+    [ball(0.07, 0, 0, 0.06), '#fecdd3'],
+  ]);
 }
 
-export const makePowerUpModels = () => ({ triple: triple(), rapid: rapid(), shield: shield(), life: life() });
+export const makePowerUpModels = () => ({ triple: triple(), rapid: rapid(), shield: shield(), repair: repair() });

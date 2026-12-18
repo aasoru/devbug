@@ -12,9 +12,8 @@ describe('Sky Raid texts', () => {
   });
 
   it('shows numbers and plurals in each language', () => {
-    expect(translator('en')('lives', 1)).toBe('1 life');
-    expect(translator('en')('lives', 3)).toBe('3 lives');
-    expect(translator('es')('lives', 1)).toBe('1 vida');
+    expect(translator('en')('outOf', 70, 100)).toBe('70 of 100');
+    expect(translator('es')('outOf', 70, 100)).toBe('70 de 100');
     expect(translator('es')('score', 250)).toBe('Puntos 250');
     expect(translator('es')('intro', false)).toMatch(/Mantén Espacio/);
   });
@@ -45,7 +44,7 @@ describe('Sky Raid settings', () => {
 
 describe('Sky Raid sounds', () => {
   it('every event of the engine has a sound, short and quiet', () => {
-    const events = [{ type: 'shot' }, { type: 'armor' }, { type: 'hit' }, { type: 'shield' }, { type: 'power', kind: 'life' }, { type: 'level', level: 2 }, { type: 'blast', kind: 'player' },
+    const events = [{ type: 'shot' }, { type: 'armor' }, { type: 'hit' }, { type: 'shieldDown' }, { type: 'power', kind: 'repair' }, { type: 'level', level: 2 }, { type: 'boss' }, { type: 'blast', kind: 'player' }, { type: 'blast', kind: 'boss' },
       ...Object.keys(ENEMY_TYPES).map((kind) => ({ type: 'blast', kind }))];
     for (const event of events) {
       const layers = SOUNDS[soundFor(event)];
@@ -63,7 +62,7 @@ describe('Sky Raid sounds', () => {
 });
 
 describe('Sky Raid keys', () => {
-  const at = (phase, settingsOpen = false) => ({ phase, settingsOpen });
+  const at = (phase, open = false) => ({ phase, panel: open ? 'settings' : null });
 
   it('Enter or Space starts from the menu or the end, and resumes a pause', () => {
     expect(keyAction('Enter', at('menu'))).toBe('start');
@@ -84,7 +83,8 @@ describe('Sky Raid keys', () => {
   });
 
   it('with the settings open only Esc does something: it closes them', () => {
-    expect(keyAction('Escape', at('paused', true))).toBe('closeSettings');
+    expect(keyAction('Escape', at('paused', true))).toBe('closePanel');
+    expect(keyAction('Escape', { phase: 'paused', panel: 'debug' })).toBe('closePanel'); // the debug panel too
     expect(keyAction('Enter', at('menu', true))).toBeNull();
     expect(keyAction('f', at('menu', true))).toBeNull();
   });
