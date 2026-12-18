@@ -12,7 +12,9 @@ const FIRE = 'Space';
 
 // Keyboard control while `ref`'s element has focus: arrows / WASD as axes in -1..1 and Space held
 // as fire, read every frame from the returned ref ({ x, y, fire }, no re-render); onKey for the
-// rest (start, pause, settings). Keys the game uses don't scroll the page.
+// rest (start, pause, settings). Keys the game uses don't scroll the page. A form control inside
+// (the level or language picker) keeps its keys: arrows and letters choose an option there; only
+// Esc still reaches the game (to close the settings).
 export function useKeyboardControls(ref, onKey) {
   const controls = useRef({ x: 0, y: 0, fire: false });
   const held = useRef(new Set());
@@ -31,6 +33,7 @@ export function useKeyboardControls(ref, onKey) {
       controls.current = next;
     };
     const down = (e) => {
+      if (e.target.matches('select, input, textarea') && e.key !== 'Escape') return;
       if (AXES[e.code]) { e.preventDefault(); held.current.add(e.code); update(); return; }
       // Enter and Space on a focused button inside (Resume, full screen…) press that button.
       if (e.target !== el && (e.key === 'Enter' || e.key === ' ')) return;
