@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { LANGUAGES, messageKeys, translator } from '@/components/SkyRaid/i18n';
 import { keyAction } from '@/components/SkyRaid/keys';
 import { defaultLanguage, readSettings } from '@/components/SkyRaid/settings';
+import { readBest } from '@/components/SkyRaid/bestScore';
 import { soundFor, SOUNDS } from '@/components/SkyRaid/sounds';
 import { ENEMY_TYPES } from '@/components/SkyRaid/enemies';
 
@@ -86,5 +87,17 @@ describe('Sky Raid keys', () => {
     expect(keyAction('Escape', at('paused', true))).toBe('closeSettings');
     expect(keyAction('Enter', at('menu', true))).toBeNull();
     expect(keyAction('f', at('menu', true))).toBeNull();
+  });
+});
+
+describe('Sky Raid best score', () => {
+  it('reads back a stored record', () => {
+    expect(readBest('1250')).toBe(1250);
+  });
+
+  it('counts anything else as no record yet', () => {
+    for (const stored of [null, '', 'not json', '-5', '0', '12.5', '"300"', '{"best":300}', '1e400']) {
+      expect(readBest(stored)).toBe(0);
+    }
   });
 });

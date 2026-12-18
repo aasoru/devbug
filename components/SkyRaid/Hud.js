@@ -23,6 +23,7 @@ export function Hud({ t, phase, settingsOpen, settings, score, lives, powers, se
     <StartMenu
       t={t}
       autoFire={settings.autoFire}
+      best={best}
       startLevel={settings.startLevel}
       onStartLevel={(startLevel) => actions.changeSettings({ startLevel })}
       onStart={actions.start}

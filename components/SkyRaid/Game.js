@@ -11,6 +11,7 @@ import { Hud } from './Hud';
 import { translator } from './i18n';
 import { keyAction } from './keys';
 import { Scene } from './Scene';
+import { useBestScore } from './hooks/useBestScore';
 import { useKeyboardControls } from './hooks/useKeyboardControls';
 import { useSettings } from './hooks/useSettings';
 import { useSoundEffects } from './hooks/useSoundEffects';
@@ -37,7 +38,7 @@ export default function Game() {
   const [firstGame] = useState(() => fresh(settings.startLevel)); // made once, not on every render
   const game = useRef(firstGame);
   const [hud, setHud] = useState(() => newHud(settings.startLevel));
-  const [best, setBest] = useState(0);
+  const [best, recordBest] = useBestScore();
   const sound = useSoundEffects(settings.sound);
   const t = translator(settings.language);
 
@@ -113,7 +114,7 @@ export default function Game() {
     setHud({ score, lives, powers, seconds, level });
     if (over) {
       setPhase('over');
-      setBest((b) => Math.max(b, score));
+      recordBest(score);
     }
   };
 

@@ -136,6 +136,19 @@ test.describe('Sky Raid', () => {
     await expect(sound).toHaveAttribute('aria-pressed', 'true');
   });
 
+  test('the best score is remembered and shown on the start screen; a broken one is ignored', async ({ page }) => {
+    await page.goto('/sky-raid');
+    await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
+    await expect(page.getByTestId('sky-raid-best')).toHaveCount(0); // no record yet, nothing to show
+    await page.evaluate(() => localStorage.setItem('sky-raid:best', '1250'));
+    await page.reload();
+    await expect(page.getByTestId('sky-raid-best')).toHaveText('Best 1250');
+    await page.evaluate(() => localStorage.setItem('sky-raid:best', 'oops'));
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
+    await expect(page.getByTestId('sky-raid-best')).toHaveCount(0);
+  });
+
   test('quit to the menu from the pause; Exit leaves for the home page', async ({ page }) => {
     await page.goto('/sky-raid');
     await page.getByRole('button', { name: 'Start' }).click();

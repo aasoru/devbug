@@ -84,8 +84,8 @@ describe('Sky Raid', () => {
 
   it('it fires while firing (auto fire or held), and its shots leave the field', () => {
     const game = quietGame();
-    run(game, 1, { fire: true });
-    expect(game.shots.length).toBeGreaterThan(3);
+    run(game, 0.6, { fire: true }); // short enough that none has left the field yet
+    expect(game.shots.length).toBeGreaterThanOrEqual(Math.floor(0.6 / RULES.shotEvery) + 1);
     expect(game.shots.every((s) => s.x === 0)).toBe(true);
     run(game, 2); // not firing: the shots in the air fly off, no new ones
     expect(game.shots).toHaveLength(0);

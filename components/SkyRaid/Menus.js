@@ -12,12 +12,13 @@ import { LEVEL_COUNT } from './levels';
 const Title = ({ children }) => <h2 className="text-2xl font-bold">{children}</h2>;
 const Actions = ({ children }) => <div className="flex w-48 flex-col gap-2">{children}</div>;
 
-export function StartMenu({ t, autoFire, startLevel, onStartLevel, onStart, onOpenSettings, settingsRef }) {
+export function StartMenu({ t, autoFire, best, startLevel, onStartLevel, onStart, onOpenSettings, settingsRef }) {
   const levels = Array.from({ length: LEVEL_COUNT }, (_, i) => ({ value: String(i + 1), label: t('level', i + 1) }));
   return (
     <>
       <Title>Sky Raid</Title>
       <p className="text-sm text-white/80">{t('intro', autoFire)}</p>
+      {best > 0 && <p data-testid="sky-raid-best" className="text-sm font-semibold">{t('best', best)}</p>}
       <Actions>
         <div className="dark mb-1 text-left text-foreground">
           <Select label={t('startLevel')} value={String(startLevel)} onChange={(value) => onStartLevel(Number(value))} options={levels} />

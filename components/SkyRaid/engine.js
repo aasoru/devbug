@@ -24,7 +24,8 @@ export const RULES = {
   playerArrive: 2.5,
   playerRadius: 0.45,
   playerY: -5.5,
-  shotEvery: 0.18, // s
+  // s. Slow enough that each shot counts and rapid fire (twice the rate) is worth catching.
+  shotEvery: 0.28,
   shotSpeed: 16,
   shotRadius: 0.12,
   lives: 3,
