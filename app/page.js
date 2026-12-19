@@ -1,8 +1,8 @@
 import { ViewTransition } from 'react';
 import Link from 'next/link';
-import { Binary, Braces, FileLock, KeyRound, LayoutDashboard, TextSearch, Timer } from 'lucide-react';
+import { Binary, Braces, FileLock, KeyRound, LayoutDashboard, Plane, TextSearch, Timer } from 'lucide-react';
 import { Card } from '@/components/ui/card';
-import { TOOLS } from '@/shared/tools';
+import { GAMES, TOOLS } from '@/shared/tools';
 import { FROM_CARD, toolTitleName } from '@/shared/viewTransitions';
 
 // What each card adds to the tool's name. Kept on this server page, not in shared/tools.js,
@@ -15,6 +15,7 @@ const CARDS = {
   '/jwt-decoder': { icon: KeyRound, description: 'Inspect JWT header, payload and expiry without a secret key.' },
   '/base64': { icon: Binary, description: 'Encode and decode Base64 with full UTF-8 support.' },
   '/mosaic': { icon: LayoutDashboard, description: 'Fit images of any size into a frame without cropping, with the least empty space.' },
+  '/sky-raid': { icon: Plane, description: 'A tiny 3D shoot ’em up: fly, dodge and shoot down what comes.' },
 };
 
 const ToolCard = ({ tool, card: { icon: Icon, description } }) => (
@@ -47,6 +48,13 @@ export default function Home() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {TOOLS.map((tool) => <ToolCard key={tool.href} tool={tool} card={CARDS[tool.href]} />)}
       </div>
+
+      <section className="flex flex-col gap-4" aria-labelledby="games">
+        <h2 id="games" className="text-xl font-semibold tracking-tight">Games</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {GAMES.map((game) => <ToolCard key={game.href} tool={game} card={CARDS[game.href]} />)}
+        </div>
+      </section>
     </div>
   );
 }

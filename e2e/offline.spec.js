@@ -1,4 +1,4 @@
-import { test, expect, TOOLS } from './fixtures';
+import { test, expect, PAGES, TOOLS } from './fixtures';
 
 // Works without a connection after the first visit (service worker: shared/serviceWorker.js,
 // served by app/sw.js/route.js).
@@ -11,7 +11,7 @@ test.describe('Offline (installed app)', () => {
     await expect.poll(() => page.evaluate(async (paths) => {
       for (const path of paths) if (!(await caches.match(path))) return false;
       return true;
-    }, ['/', ...TOOLS.map((t) => t.path)]), { timeout: 15000 }).toBe(true);
+    }, ['/', ...PAGES.map((t) => t.path)]), { timeout: 15000 }).toBe(true);
   };
 
   test('every tool opens and works without a connection, even ones not visited before', async ({ page, context, consoleErrors }) => {
@@ -40,6 +40,15 @@ test.describe('Offline (installed app)', () => {
     const expected = 'console.error: Failed to load resource: net::ERR_INTERNET_DISCONNECTED';
     expect(consoleErrors.filter((e) => e === expected)).toHaveLength(1);
     consoleErrors.splice(consoleErrors.indexOf(expected), 1);
+  });
+
+  test('code loaded on demand works offline too: the game, never opened before', async ({ page, context }) => {
+    await ready(page); // the worker takes over only once everything, lazy chunks included, is stored
+    await context.setOffline(true);
+    await page.goto('/sky-raid');
+    await expect(page.getByRole('application', { name: /Sky Raid/ }).locator('canvas')).toBeVisible();
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect(page.getByRole('button', { name: 'Start' })).toBeHidden();
   });
 
   test('online, pages always come from the network (never a stale copy)', async ({ page }) => {

@@ -6,7 +6,7 @@ import { twMerge } from 'tailwind-merge';
 
 import { useUI } from '@/contexts/ui';
 import { useDismiss } from '@/hooks/useDismiss';
-import { TOOLS } from '@/shared/tools';
+import { GAMES, TOOLS } from '@/shared/tools';
 
 import BugIcon from '@/public/images/icons/bug.svg';
 
@@ -50,15 +50,18 @@ const Sidebar = () => {
             {'}'} DEVBUG
           </div>
         </Link>
-        <nav aria-label="Tools">
-          <ul className="divide-y divide-neutral-600 font-bold">
-            {TOOLS.map((tool) => (
-              <MenuItem key={tool.href} href={tool.href} current={pathname === tool.href} onNavigate={close}>
-                {tool.name}
-              </MenuItem>
-            ))}
-          </ul>
-        </nav>
+        {[['Tools', TOOLS], ['Games', GAMES]].map(([section, items]) => (
+          <nav key={section} aria-label={section}>
+            {section !== 'Tools' && <h2 className="px-7 pt-5 pb-2 text-xs font-semibold uppercase tracking-widest text-neutral-400">{section}</h2>}
+            <ul className="divide-y divide-neutral-600 font-bold">
+              {items.map((item) => (
+                <MenuItem key={item.href} href={item.href} current={pathname === item.href} onNavigate={close}>
+                  {item.name}
+                </MenuItem>
+              ))}
+            </ul>
+          </nav>
+        ))}
       </aside>
     </>
   );

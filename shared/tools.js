@@ -10,3 +10,8 @@ export const TOOLS = [
   { href: '/base64', name: 'Base64' },
   { href: '/mosaic', name: 'Mosaic' },
 ];
+
+// Games, a section of their own after the tools (same rules: href and name only).
+export const GAMES = [
+  { href: '/sky-raid', name: 'Sky Raid' },
+];
