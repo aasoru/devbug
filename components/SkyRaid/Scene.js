@@ -63,7 +63,7 @@ const input = { x: 0, y: 0, target: null, fire: false };
 // with the keys (`keys`: { x, y, fire }) or the pointer, firing on its own if `autoFire`; plays
 // the step's sounds (sound.play) and reports score / health / powers / level, its stage and the
 // boss's life and kind / time / end (onChange) only when they change (times by the whole second, as the
-// HUD shows them). `level` sets the sky.
+// HUD shows them). `level` sets the backdrop: its sky, or its land (terrain.js).
 export function Scene({ game, playing, level, keys, autoFire, sound, onChange }) {
   const plane = useRef(null);
   // For the plane's jets, shield bubble and hit effects: s since the shield last broke and since

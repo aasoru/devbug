@@ -2,131 +2,81 @@
 
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, EdgesGeometry, PlaneGeometry, Shape, ShapeGeometry } from 'three';
+import { Color, EdgesGeometry, PlaneGeometry, Shape, ShapeGeometry } from 'three';
 
-import { FIELD, makeRandom } from './engine';
-import { useGlowTexture } from './hooks/useGlowTexture';
-import { makeStars, wrap } from './starfield';
+import { FIELD } from './engine';
+import { Ground } from './Ground';
+import { Space } from './Space';
+import { terrainFor } from './terrain';
 
-// What lies under and around the playfield: deep space scrolling past (stars in three layers at
-// different depths and speeds, for parallax, and a few soft nebulae), the field's edge, and a
-// shade over everything outside it — in a wide full screen the sky goes far past the field.
-// It only scrolls while the game plays; calm (reduced motion) scrolls it at a quarter speed.
-// Each level has its own sky: the nebulae and the field's edge take its colours, fading over a
-// couple of seconds when a level starts (after the last sky, they come round again).
+// What lies under and around the playfield: deep space or, every other level, a land scrolling
+// past (terrain.js), the field's edge, and a shade over everything outside it (in a wide full
+// screen the backdrop goes far past the field). Going from space to land or back, the backdrop
+// dims to dark, changes and comes back, rather than cutting: the ships stay in sight throughout.
+// The field's edge takes each level's colour, fading when a level starts.
 
-// The sky's extent: wide enough for a 16:9 full screen, tall enough that a nebula wrapping
-// around from the bottom to the top is never seen jumping (the camera sees y ≈ -8…13).
-const SKY = { width: 48, height: 36, bottom: -14 };
-const LAYERS = [
-  { count: 280, size: 0.12, speed: 0.5, z: -3, color: '#64748b' },
-  { count: 150, size: 0.17, speed: 1.2, z: -2.2, color: '#94a3b8' },
-  { count: 55, size: 0.24, speed: 2.4, z: -1.4, color: '#f1f5f9' },
-];
-const NEBULAE = [
-  { x: -3, y: 2, size: 15, opacity: 0.2 },
-  { x: 4.5, y: 14, size: 13, opacity: 0.16 },
-  { x: -1, y: 26, size: 17, opacity: 0.13 },
-];
-// Per level: the three nebulae's colours, then the field edge's.
-const SKIES = [
-  ['#7c3aed', '#0891b2', '#be185d', '#38bdf8'], // violet, teal, rose
-  ['#1d4ed8', '#0e7490', '#4f46e5', '#22d3ee'], // deep blue
-  ['#b91c1c', '#c2410c', '#be185d', '#fb923c'], // fire
-  ['#047857', '#4d7c0f', '#0f766e', '#34d399'], // green
-  ['#a16207', '#b45309', '#9a3412', '#fbbf24'], // gold
-  ['#a21caf', '#6d28d9', '#be123c', '#e879f9'], // magenta
-].map((sky) => sky.map((hex) => new Color(hex)));
-const SKY_FADE = 0.6; // s: how quickly the colours follow (most of the change within ~2 s)
-const NEBULA_SPEED = 0.25;
-const CALM = 0.25;
-// Where a nebula is after the sky has scrolled `scrolled`: always within the sky, wrapping.
-const nebulaY = (y, scrolled) => SKY.bottom + wrap(y - SKY.bottom - scrolled * NEBULA_SPEED, SKY.height);
+const OUTSIDE = { width: 60, height: 40, bottom: -16 }; // wider than any screen at the field's depth
+const EDGES = ['#38bdf8', '#22d3ee', '#fb923c', '#34d399', '#fbbf24', '#e879f9'].map((hex) => new Color(hex)); // per level
+const EDGE_FADE = 0.6; // s: how quickly its colour follows
+const DARK = '#020617';
+const DIM = { out: 0.45, back: 0.9 }; // s: to dark, and back, when the backdrop changes
 
 function makeGeometries() {
-  const random = makeRandom(2026); // the same sky on every visit
-  const stars = LAYERS.map(({ count }) => {
-    const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new BufferAttribute(makeStars(count, SKY, random), 3));
-    return geometry;
-  });
   // Everything but the field: a big rectangle with the field cut out of it.
   const outside = new Shape();
-  outside.moveTo(-SKY.width / 2, SKY.bottom).lineTo(SKY.width / 2, SKY.bottom)
-    .lineTo(SKY.width / 2, SKY.bottom + SKY.height).lineTo(-SKY.width / 2, SKY.bottom + SKY.height);
+  outside.moveTo(-OUTSIDE.width / 2, OUTSIDE.bottom).lineTo(OUTSIDE.width / 2, OUTSIDE.bottom)
+    .lineTo(OUTSIDE.width / 2, OUTSIDE.bottom + OUTSIDE.height).lineTo(-OUTSIDE.width / 2, OUTSIDE.bottom + OUTSIDE.height);
   const field = new Shape();
   const w = FIELD.width / 2;
   const h = FIELD.height / 2;
   field.moveTo(-w, -h).lineTo(-w, h).lineTo(w, h).lineTo(w, -h);
   outside.holes.push(field);
   return {
-    stars,
     shade: new ShapeGeometry(outside),
     edge: new EdgesGeometry(new PlaneGeometry(FIELD.width, FIELD.height)),
   };
 }
 
-// One layer of stars: the same stars twice, one cycle apart, so scrolling never runs out.
-function StarLayer({ ref, geometry, glow, size, z, color }) {
-  return (
-    <group ref={ref} position={[0, SKY.bottom, z]}>
-      {[0, SKY.height].map((y) => (
-        <points key={y} geometry={geometry} position={[0, y, 0]}>
-          <pointsMaterial map={glow} color={color} size={size} transparent depthWrite={false} blending={AdditiveBlending} />
-        </points>
-      ))}
-    </group>
-  );
-}
-
 export function Backdrop({ playing, calm, level }) {
   const geometries = useMemo(() => makeGeometries(), []);
-  const glow = useGlowTexture();
-
-  const layers = useRef([]);
-  const nebulae = useRef([]);
+  const space = useRef(null);
+  const ground = useRef(null);
+  const veil = useRef(null);
   const edge = useRef(null);
-  const scrolled = useRef(0);
+  // What's shown: a land's index, null for space, undefined before the first frame (then it
+  // shows the level's at once, with no dimming).
+  const shown = useRef(undefined);
+  const dark = useRef(0); // how dark the veil over the backdrop is, 0…1
 
   useFrame((_, delta) => {
-    const sky = SKIES[(level - 1) % SKIES.length];
-    const ease = 1 - Math.exp(-delta / SKY_FADE);
-    nebulae.current.forEach((nebula, i) => nebula.material.color.lerp(sky[i], ease));
-    edge.current.color.lerp(sky[3], ease);
-    if (!playing) return;
-    scrolled.current += delta * (calm ? CALM : 1);
-    LAYERS.forEach(({ speed }, i) => {
-      layers.current[i].position.y = SKY.bottom - wrap(scrolled.current * speed, SKY.height);
-    });
-    NEBULAE.forEach(({ y }, i) => {
-      nebulae.current[i].position.y = nebulaY(y, scrolled.current);
-    });
+    const wanted = terrainFor(level);
+    if (shown.current === undefined) shown.current = wanted;
+    if (wanted !== shown.current) {
+      dark.current = Math.min(1, dark.current + delta / DIM.out);
+      if (dark.current === 1) shown.current = wanted; // changed while nothing shows
+    } else {
+      dark.current = Math.max(0, dark.current - delta / DIM.back);
+    }
+    space.current.visible = shown.current === null;
+    ground.current.show(shown.current);
+    veil.current.visible = dark.current > 0;
+    veil.current.material.opacity = dark.current;
+    edge.current.color.lerp(EDGES[(level - 1) % EDGES.length], 1 - Math.exp(-delta / EDGE_FADE));
   });
 
   return (
     <>
-      {NEBULAE.map(({ x, y, size, opacity }, i) => (
-        <mesh key={i} ref={(mesh) => { nebulae.current[i] = mesh; }} position={[x, nebulaY(y, 0), -3.5]}>
-          <planeGeometry args={[size, size]} />
-          <meshBasicMaterial map={glow} color={SKIES[0][i]} transparent opacity={opacity} depthWrite={false} blending={AdditiveBlending} />
-        </mesh>
-      ))}
-      {LAYERS.map(({ size, z, color }, i) => (
-        <StarLayer
-          key={i}
-          ref={(group) => { layers.current[i] = group; }}
-          geometry={geometries.stars[i]}
-          glow={glow}
-          size={size}
-          z={z}
-          color={color}
-        />
-      ))}
+      <Space ref={space} playing={playing} calm={calm} level={level} />
+      <Ground ref={ground} playing={playing} calm={calm} />
+      <mesh ref={veil} position={[0, OUTSIDE.bottom + OUTSIDE.height / 2, -0.6]} visible={false}>
+        <planeGeometry args={[OUTSIDE.width, OUTSIDE.height]} />
+        <meshBasicMaterial color={DARK} transparent opacity={0} depthWrite={false} />
+      </mesh>
       <mesh geometry={geometries.shade} position={[0, 0, -0.5]}>
-        <meshBasicMaterial color="#020617" transparent opacity={0.6} depthWrite={false} />
+        <meshBasicMaterial color={DARK} transparent opacity={0.6} depthWrite={false} />
       </mesh>
       <lineSegments geometry={geometries.edge} position={[0, 0, -0.5]}>
-        <lineBasicMaterial ref={edge} color={SKIES[0][3]} transparent opacity={0.3} />
+        <lineBasicMaterial ref={edge} color={EDGES[0]} transparent opacity={0.3} />
       </lineSegments>
     </>
   );

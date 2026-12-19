@@ -137,6 +137,18 @@ test.describe('Sky Raid', () => {
     await expect(page.getByRole('status')).toHaveText('Level 3');
   });
 
+  test('an even level flies over land, and plays as it does in space', async ({ page }) => {
+    await page.goto('/sky-raid');
+    await page.evaluate(() => localStorage.setItem('sky-raid:progress', JSON.stringify({ credits: 0, reached: 2, upgrades: {} })));
+    await page.reload();
+    await page.getByRole('combobox', { name: 'Starting level' }).selectOption('2');
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect(page.getByRole('status')).toHaveText('Level 2');
+    // Past the dimming into the land and well into it: drawing the ground raises no errors (the
+    // fixtures fail the test on any).
+    await expect(page.getByTestId('sky-raid-level')).toHaveText(/Level 2 · 0:0[3-9]/, { timeout: 10_000 });
+  });
+
   test('the hangar sells upgrades for credits, says what happened, and remembers them', async ({ page }) => {
     await page.goto('/sky-raid');
     await page.evaluate(() => localStorage.setItem('sky-raid:progress', JSON.stringify({ credits: 1000, reached: 1, upgrades: {} })));
