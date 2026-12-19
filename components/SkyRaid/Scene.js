@@ -5,6 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import { ConeGeometry, Object3D, SphereGeometry } from 'three';
 
 import { Backdrop } from './Backdrop';
+import { Beams } from './Beams';
 import { BossShip } from './BossShip';
 import { EnemyFleet } from './EnemyFleet';
 import { Explosions } from './Explosions';
@@ -60,7 +61,7 @@ const input = { x: 0, y: 0, target: null, fire: false };
 // The playfield, drawn from the game state every frame. While `playing`, it also steps the game
 // with the keys (`keys`: { x, y, fire }) or the pointer, firing on its own if `autoFire`; plays
 // the step's sounds (sound.play) and reports score / health / powers / level, its stage and the
-// boss's life / time / end (onChange) only when they change (times by the whole second, as the
+// boss's life and kind / time / end (onChange) only when they change (times by the whole second, as the
 // HUD shows them). `level` sets the sky.
 export function Scene({ game, playing, level, keys, autoFire, sound, onChange }) {
   const plane = useRef(null);
@@ -69,6 +70,7 @@ export function Scene({ game, playing, level, keys, autoFire, sound, onChange })
   const status = useRef({ throttle: 0, shield: false, since: { shieldDown: Infinity, hit: Infinity }, game: null });
   const fleet = useRef(null);
   const boss = useRef(null);
+  const beams = useRef(null);
   const blasts = useRef(null);
   const pickups = useRef(null);
   const shots = useRef(null);
@@ -118,6 +120,7 @@ export function Scene({ game, playing, level, keys, autoFire, sound, onChange })
     plane.current.visible = g.wreck === 0 && (hurt >= RULES.invulnerableFor || Math.floor(hurt * 10) % 2 === 0);
     fleet.current.draw(g.enemies);
     boss.current.draw(g.boss, calm);
+    beams.current.draw(g.boss, calm, g.time);
     blasts.current.draw(g.blasts, calm);
     pickups.current.draw(g.pickups, calm);
     place(shots.current, g.shots);
@@ -130,10 +133,11 @@ export function Scene({ game, playing, level, keys, autoFire, sound, onChange })
     const seconds = Math.floor(g.time);
     const stageSeconds = Math.floor(g.stageTime);
     const bossHp = g.boss?.hp ?? 0;
+    const bossKind = g.boss?.kind ?? null;
     const seen = last.current;
     if (!seen || g.score !== seen.score || health !== seen.health || g.over !== seen.over
       || seconds !== seen.seconds || g.level !== seen.level || g.stage !== seen.stage || stageSeconds !== seen.stageSeconds
-      || bossHp !== seen.boss.hp || triple !== seen.powers.triple || rapid !== seen.powers.rapid || shield !== seen.powers.shield) {
+      || bossHp !== seen.boss.hp || bossKind !== seen.boss.kind || triple !== seen.powers.triple || rapid !== seen.powers.rapid || shield !== seen.powers.shield) {
       last.current = {
         score: g.score,
         health,
@@ -142,7 +146,7 @@ export function Scene({ game, playing, level, keys, autoFire, sound, onChange })
         level: g.level,
         stage: g.stage,
         stageSeconds,
-        boss: { hp: bossHp, max: g.boss?.maxHp ?? 0 },
+        boss: { hp: bossHp, max: g.boss?.maxHp ?? 0, kind: bossKind },
         powers: { triple, rapid, shield },
       };
       onChange(last.current);
@@ -157,6 +161,7 @@ export function Scene({ game, playing, level, keys, autoFire, sound, onChange })
       <PlayerShip ref={plane} calm={calm} status={status} />
       <EnemyFleet ref={fleet} />
       <BossShip ref={boss} />
+      <Beams ref={beams} />
       <Pickups ref={pickups} />
       <Explosions ref={blasts} />
       <Swarm ref={shots} geometry={shotGeometry} color="#fde047" emissive="#facc15" max={MAX_SHOTS} />

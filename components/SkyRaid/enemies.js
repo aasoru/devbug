@@ -40,13 +40,19 @@ export function pickType(types, random) {
 // A new enemy of `type` just above the top of a field `halfW` × `halfH`, somewhere across it.
 // A weaver's centre line keeps its whole swing on the field.
 export function makeEnemy(type, random, halfW, halfH) {
-  const { radius, hp, speed, fireEvery } = ENEMY_TYPES[type];
+  const { radius } = ENEMY_TYPES[type];
   const margin = radius + (type === 'weaver' ? WEAVE.amplitude : 0);
   const x = -halfW + margin + random() * 2 * (halfW - margin);
+  return enemyAt(type, random, x, halfH + radius);
+}
+
+// A new enemy of `type` at x, y: where the waves bring them in, or out of a boss's bays.
+export function enemyAt(type, random, x, y) {
+  const { hp, speed, fireEvery } = ENEMY_TYPES[type];
   return {
     type,
     x,
-    y: halfH + radius,
+    y,
     vx: 0,
     vy: -between(random, speed),
     centre: x, // a weaver swings around it

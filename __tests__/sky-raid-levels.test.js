@@ -8,9 +8,10 @@ const run = (game, seconds) => {
   return game;
 };
 // Brings the boss down with one last shot right on it, once it's on the field (above it, it
-// can't be hit).
+// can't be hit), with any turrets already down (they shield a fortress's core).
 const finishBoss = (game) => {
   while (game.boss.entering) stepGame(game, {}, 1 / 60);
+  for (const turret of game.boss.turrets) turret.hp = 0;
   game.boss.hp = 1;
   game.shots.push({ x: game.boss.x, y: game.boss.y, vx: 0 });
   stepGame(game, {}, 1 / 60);

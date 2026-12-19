@@ -31,7 +31,7 @@ const Hitboxes = DEBUG ? dynamic(() => import('./debug/Hitboxes').then((m) => m.
 // (a fixed seed plays the same game every time).
 const fresh = (level, cheats = null) => createGame(cheats?.seed ?? Date.now(), { level, cheats });
 const newHud = (level) => ({
-  score: 0, health: MAX_HEALTH, powers: noPowers(), seconds: 0, level, stage: 'wave', stageSeconds: 0, boss: { hp: 0, max: 0 },
+  score: 0, health: MAX_HEALTH, powers: noPowers(), seconds: 0, level, stage: 'wave', stageSeconds: 0, boss: { hp: 0, max: 0, kind: null },
 });
 
 const FRAME = {

@@ -1,110 +1,264 @@
 import { describe, it, expect } from 'vitest';
-import { BOSS, bossRules, makeBoss, touchingBoss } from '@/components/SkyRaid/boss';
-import { DAMAGE } from '@/components/SkyRaid/damage';
-import { createGame, FIELD, RULES, stepGame } from '@/components/SkyRaid/engine';
+import { BOSS, bossKind, bossLap, bossRules, makeBoss, touchingBoss } from '@/components/SkyRaid/boss';
+import { BOSS_DESIGNS, BOSS_ORDER } from '@/components/SkyRaid/bossDesigns';
+import { MISSILE_SPEED } from '@/components/SkyRaid/bossWeapons';
+import { DAMAGE, MAX_HEALTH } from '@/components/SkyRaid/damage';
+import { bossArrives, createGame, FIELD, RULES, stepGame } from '@/components/SkyRaid/engine';
 import { LEVEL_LENGTH } from '@/components/SkyRaid/levels';
 
-const run = (game, seconds, input = {}) => {
-  for (let i = 0; i < Math.round(seconds * 60); i++) stepGame(game, input, 1 / 60);
+const run = (game, seconds) => {
+  for (let i = 0; i < Math.round(seconds * 60); i++) stepGame(game, {}, 1 / 60);
   return game;
 };
-// A game whose boss has just come in, the player safe out of the way (it must not end).
-const withBoss = (level = 1) => {
+// Steps until `done` (at most `limit` s), gathering the events on the way.
+const until = (game, done, limit = 20) => {
+  const events = [];
+  for (let i = 0; i < limit * 60 && !done(game); i++) {
+    stepGame(game, {}, 1 / 60);
+    events.push(...game.events);
+  }
+  return events;
+};
+// A game whose boss (the level's, or `kind`) has just come in, the player out of the way and
+// unable to lose (it must not end).
+const withBoss = (level = 1, kind) => {
   const game = Object.assign(createGame(3, { level }), { health: 1e6 });
-  game.stageTime = LEVEL_LENGTH;
-  stepGame(game, {}, 1 / 60);
+  game.player.x = -4.4;
+  bossArrives(game, kind);
   return game;
+};
+// Every enemy shot fired while stepping `seconds` (even those gone by the end).
+const firedIn = (game, seconds) => {
+  const seen = new Set();
+  for (let i = 0; i < Math.round(seconds * 60); i++) {
+    stepGame(game, {}, 1 / 60);
+    for (const shot of game.enemyShots) seen.add(shot);
+  }
+  return [...seen];
 };
 // The boss already at its place, nothing else on the field.
-const settled = (level = 1) => {
-  const game = withBoss(level);
-  run(game, 4);
+const settled = (level = 1, kind) => {
+  const game = withBoss(level, kind);
+  until(game, (g) => !g.boss.entering);
   game.enemies.length = 0;
   game.enemyShots.length = 0;
   return game;
 };
+const shoot = (game, x, y) => game.shots.push({ x, y, vx: 0 });
 
-describe('Sky Raid boss', () => {
-  it('gets tougher each level, within limits', () => {
-    for (let level = 2; level <= 20; level++) {
-      const before = bossRules(level - 1);
-      const now = bossRules(level);
-      expect(now.hp).toBeGreaterThan(before.hp);
-      expect(now.points).toBeGreaterThan(before.points);
-      expect(now.fanShots).toBeGreaterThanOrEqual(before.fanShots);
-      expect(now.fanEvery).toBeLessThanOrEqual(before.fanEvery);
-      expect(now.aimedEvery).toBeLessThanOrEqual(before.aimedEvery);
-      expect(now.sweep).toBeGreaterThanOrEqual(before.sweep);
-    }
-    expect(bossRules(100).fanShots).toBe(11); // a fan stays dodgeable
-    expect(bossRules(100).fanEvery).toBe(1.3);
+describe('Sky Raid bosses', () => {
+  it('come in order, one per level, and round again tougher', () => {
+    expect([1, 2, 3, 4, 5].map(bossKind)).toEqual(BOSS_ORDER);
+    expect(bossKind(6)).toBe('gunship');
+    expect(bossKind(12)).toBe('laser');
+    expect([1, 5, 6, 11].map(bossLap)).toEqual([0, 0, 1, 2]);
+    expect(new Set(BOSS_ORDER)).toEqual(new Set(Object.keys(BOSS_DESIGNS))); // every design has its turn
   });
 
-  it('comes in after a minute of waves, and no more enemies come while it is on', () => {
+  it('each one gets tougher every lap, within limits', () => {
+    for (const kind of BOSS_ORDER) {
+      for (let lap = 1; lap <= 20; lap++) {
+        const before = BOSS_DESIGNS[kind].rules(lap - 1);
+        const now = BOSS_DESIGNS[kind].rules(lap);
+        expect(now.hp, kind).toBeGreaterThan(before.hp);
+        expect(now.sweep, kind).toBeGreaterThanOrEqual(before.sweep);
+        now.guns.forEach((gun, i) => {
+          expect(gun.every, `${kind} ${gun.type}`).toBeLessThanOrEqual(before.guns[i].every);
+          if (gun.type === 'beam') expect(gun.every).toBeGreaterThan(gun.warn + gun.lasts); // one beam at a time
+          if (gun.type === 'fan') expect(gun.shots).toBeLessThanOrEqual(9); // a fan stays dodgeable
+        });
+      }
+    }
+    expect(bossRules(100).points).toBe(100_000);
+  });
+
+  it('the first boss is gentle: little life, small fans far apart', () => {
+    const { hp, guns } = bossRules(1);
+    expect(hp).toBe(24);
+    expect(guns.find((g) => g.type === 'fan')).toMatchObject({ shots: 3, every: 3.2 });
+    expect(guns.find((g) => g.type === 'missiles')).toMatchObject({ every: 2.6 });
+  });
+
+  it('the level’s boss comes in after a minute of waves, and no more waves come while it is on', () => {
     const game = Object.assign(createGame(3), { health: 1e6 });
     run(game, LEVEL_LENGTH - 0.1);
     expect(game.boss).toBeNull();
-    const events = [];
-    for (let i = 0; i < 12; i++) {
-      stepGame(game, {}, 1 / 60);
-      events.push(...game.events);
-    }
+    const events = until(game, (g) => g.boss, 1);
     expect(game.stage).toBe('boss');
-    expect(game.boss.level).toBe(1);
+    expect(game.boss).toMatchObject({ level: 1, kind: 'gunship' });
     expect(events).toContainEqual({ type: 'boss' });
     const before = new Set(game.enemies);
     run(game, 20);
     expect(game.enemies.filter((e) => !before.has(e))).toHaveLength(0);
   });
 
-  it('comes down to the top of the field and stays there, sliding from side to side within it', () => {
-    const game = withBoss();
-    const xs = [];
-    let lowest = Infinity;
-    for (let i = 0; i < 30 * 60; i++) {
-      stepGame(game, {}, 1 / 60);
-      lowest = Math.min(lowest, game.boss.y);
-      if (!game.boss.entering) xs.push(game.boss.x);
+  it('every boss comes down to the top of the field and stays there, sliding from side to side within it', () => {
+    for (const kind of BOSS_ORDER) {
+      const game = withBoss(1, kind);
+      const xs = [];
+      let lowest = Infinity;
+      for (let i = 0; i < 40 * 60; i++) {
+        stepGame(game, {}, 1 / 60);
+        lowest = Math.min(lowest, game.boss.y);
+        if (!game.boss.entering) xs.push(game.boss.x);
+      }
+      expect(lowest, kind).toBe(game.boss.hoverY); // never lower
+      expect(game.boss.hoverY + game.boss.ry, kind).toBeCloseTo(FIELD.height / 2 - BOSS.headroom, 6);
+      expect(Math.max(...xs) + game.boss.rx, kind).toBeLessThanOrEqual(FIELD.width / 2);
+      expect(Math.min(...xs) - game.boss.rx, kind).toBeGreaterThanOrEqual(-FIELD.width / 2);
+      expect(Math.max(...xs) - Math.min(...xs), kind).toBeGreaterThan(1); // it really slides
     }
-    expect(lowest).toBe(BOSS.hoverY); // never lower
-    expect(Math.max(...xs) + BOSS.rx).toBeLessThanOrEqual(FIELD.width / 2);
-    expect(Math.min(...xs) - BOSS.rx).toBeGreaterThanOrEqual(-FIELD.width / 2);
-    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(FIELD.width / 2); // it really crosses
   });
 
-  it('holds its fire on the way down, then fires fans down the field and shots at the player', () => {
-    const game = withBoss();
-    game.player.x = 3; // off to one side: the aimed shot heads there
-    while (game.boss.entering) {
-      stepGame(game, {}, 1 / 60);
-      expect(game.enemyShots.filter((s) => s.y > BOSS.hoverY - 2)).toHaveLength(0);
+  it('no boss fires on its way down', () => {
+    for (const kind of BOSS_ORDER) {
+      const game = withBoss(6, kind);
+      const events = until(game, (g) => !g.boss.entering);
+      expect(game.enemyShots.filter((s) => s.y > 0), kind).toHaveLength(0);
+      expect(events.filter((e) => e.type === 'charge'), kind).toHaveLength(0);
     }
+  });
+
+  it('the gunship fires fans down the field and two missiles straight ahead', () => {
+    const game = withBoss();
+    game.player.x = 3; // off to one side: the missiles don't follow
+    until(game, (g) => !g.boss.entering);
     game.enemies.length = 0;
     game.enemyShots.length = 0;
-    run(game, BOSS.firstFan + 0.05);
-    const { fanShots } = bossRules(1);
-    expect(game.enemyShots).toHaveLength(fanShots);
+    const [fan, missiles] = bossRules(1).guns;
+    run(game, fan.first + 0.05);
+    expect(game.enemyShots).toHaveLength(fan.shots);
     expect(game.enemyShots.every((s) => s.vy < 0 && s.kind === 'shot')).toBe(true); // plain shots, all down the field…
-    expect(new Set(game.enemyShots.map((s) => Math.round(s.vx * 100))).size).toBe(fanShots); // …each its own way
+    expect(new Set(game.enemyShots.map((s) => Math.round(s.vx * 100))).size).toBe(fan.shots); // …each its own way
     game.enemyShots.length = 0;
-    run(game, BOSS.firstAimed - BOSS.firstFan);
-    const aimed = game.enemyShots.find((s) => Math.hypot(s.vx, s.vy) > BOSS.aimedSpeed - 0.01);
-    expect(aimed.kind).toBe('missile');
-    const toPlayer = Math.atan2(game.player.y - aimed.y, game.player.x - aimed.x);
-    expect(Math.atan2(aimed.vy, aimed.vx)).toBeCloseTo(toPlayer, 0);
+    until(game, (g) => g.enemyShots.some((s) => s.kind === 'missile'));
+    expect(game.boss.age).toBeCloseTo(missiles.first, 1);
+    const fired = game.enemyShots.filter((s) => s.kind === 'missile');
+    expect(fired).toHaveLength(2); // both at once…
+    for (const missile of fired) expect(missile).toMatchObject({ vx: 0, vy: -MISSILE_SPEED }); // …straight down
+    const [left, right] = fired.map((m) => m.x).sort((a, b) => a - b);
+    expect(left).toBeCloseTo(game.boss.x - missiles.gap, 6); // one under each wing
+    expect(right).toBeCloseTo(game.boss.x + missiles.gap, 6);
+  });
+
+  it('the laser warns first, harmless, then fires a beam that follows it and hurts what is under it', () => {
+    const game = settled(1, 'laser');
+    game.health = MAX_HEALTH;
+    game.boss.guns = game.boss.guns.filter((g) => g.type === 'beam'); // only the beam
+    const beam = game.boss.beams[0];
+    expect(until(game, () => beam.phase === 'warn')).toContainEqual({ type: 'charge' });
+    // Right under the warning line: nothing happens…
+    while (beam.phase === 'warn') {
+      game.player.x = beam.x;
+      stepGame(game, {}, 1 / 60);
+      if (beam.phase === 'warn') expect(game.health).toBe(MAX_HEALTH);
+    }
+    expect(game.events).toContainEqual({ type: 'laser' }); // …until it fires
+    // Firing: it slides with the boss, and hurts.
+    run(game, 0.2);
+    expect(beam.x).toBeCloseTo(game.boss.x, 6);
+    expect(game.health).toBe(MAX_HEALTH - DAMAGE.laser);
+  });
+
+  it('out of the beam’s way, the laser does no harm with it', () => {
+    const game = settled(1, 'laser');
+    game.health = MAX_HEALTH;
+    game.boss.guns = game.boss.guns.filter((g) => g.type === 'beam');
+    const beam = game.boss.beams[0];
+    until(game, () => beam.phase === 'fire');
+    while (beam.phase === 'fire') {
+      game.player.x = beam.x + beam.width / 2 + RULES.playerRadius + 0.05;
+      stepGame(game, {}, 1 / 60);
+    }
+    expect(game.health).toBe(MAX_HEALTH);
+  });
+
+  it('the carrier sprays a spiral all round and launches ships from its bays', () => {
+    const game = settled(1, 'carrier');
+    const [spiral, launch] = bossRules(1, 'carrier').guns;
+    run(game, spiral.first + spiral.lasts);
+    const angles = game.enemyShots.map((s) => Math.atan2(s.vy, s.vx));
+    expect(game.enemyShots.length).toBeGreaterThan(10);
+    expect(angles.some((a) => a > 0) && angles.some((a) => a < 0)).toBe(true); // up and down: all round
+    expect(game.enemies).toHaveLength(0);
+    run(game, launch.first - spiral.first - spiral.lasts + 0.05);
+    expect(game.enemies.map((e) => e.type)).toEqual(['dart', 'dart']);
+    const bays = game.enemies.map((e) => e.x - game.boss.x).sort((a, b) => a - b);
+    expect(bays[0]).toBeCloseTo(-1.1, 1);
+    expect(bays[1]).toBeCloseTo(1.1, 1);
+  });
+
+  it('the fortress’s core turns shots away until its turrets are down; they blow up as they go', () => {
+    const game = settled(1, 'fortress');
+    const { boss } = game;
+    boss.guns.length = 0; // a quiet field
+    const { hp, turretHp } = bossRules(1, 'fortress');
+    expect(boss.maxHp).toBe(hp + 4 * turretHp);
+    shoot(game, boss.x, boss.y + 0.4); // the core, away from any turret
+    stepGame(game, {}, 1 / 60);
+    expect(boss.hp).toBe(boss.maxHp);
+    expect(game.events).toContainEqual({ type: 'deflected' });
+    expect(game.shots).toHaveLength(0); // it's spent all the same
+
+    for (const turret of boss.turrets) {
+      for (let i = 0; i < turretHp; i++) {
+        shoot(game, boss.x + turret.dx, boss.y + turret.dy);
+        stepGame(game, {}, 1 / 60);
+      }
+      expect(turret.hp).toBe(0);
+      expect(game.events).toContainEqual({ type: 'blast', kind: 'heavy' });
+    }
+    expect(boss.hp).toBe(hp);
+    shoot(game, boss.x, boss.y + 0.4);
+    stepGame(game, {}, 1 / 60);
+    expect(boss.hp).toBe(hp - 1); // the core at last
+    expect(game.events).toContainEqual({ type: 'armor' });
+  });
+
+  it('the fortress’s turrets fire at the player, one after another, and only while they stand', () => {
+    const game = settled(1, 'fortress');
+    const { boss } = game;
+    boss.guns = boss.guns.filter((g) => g.type === 'turrets');
+    const origins = new Set();
+    const seen = new Set();
+    for (let i = 0; i < 4 * 60; i++) {
+      stepGame(game, {}, 1 / 60);
+      for (const shot of game.enemyShots.filter((s) => !seen.has(s))) { // just fired: still at its muzzle
+        seen.add(shot);
+        origins.add(boss.turrets.findIndex((t) => Math.hypot(shot.x - boss.x - t.dx, shot.y - boss.y - t.dy) < 0.01));
+        const toPlayer = Math.atan2(game.player.y - shot.y, game.player.x - shot.x);
+        expect(Math.atan2(shot.vy, shot.vx)).toBeCloseTo(toPlayer, 6);
+      }
+    }
+    expect(origins).toEqual(new Set([0, 1, 2, 3]));
+    for (const turret of boss.turrets) turret.hp = 0;
+    game.enemyShots.length = 0;
+    run(game, 3);
+    expect(game.enemyShots).toHaveLength(0);
+  });
+
+  it('the behemoth fires bursts at the player, missiles and a beam, and has the most life', () => {
+    const game = settled(1, 'behemoth');
+    const beam = bossRules(1, 'behemoth').guns.find((g) => g.type === 'beam');
+    const fired = firedIn(game, beam.first + beam.warn + 0.1);
+    expect(game.boss.beams[0].phase).toBe('fire');
+    expect(fired.filter((s) => s.kind === 'missile').length).toBeGreaterThanOrEqual(2);
+    expect(fired.filter((s) => s.kind === 'shot').length).toBeGreaterThanOrEqual(3);
+    const others = BOSS_ORDER.filter((k) => k !== 'behemoth').map((k) => makeBoss(1, 7, k).maxHp);
+    expect(game.boss.maxHp).toBeGreaterThan(Math.max(...others));
   });
 
   it('wears down hit by hit; a triple volley still makes one sound', () => {
     const game = settled();
     const { hp } = game.boss;
-    for (const dx of [-0.5, 0, 0.5]) game.shots.push({ x: game.boss.x + dx, y: game.boss.y, vx: 0 });
+    for (const dx of [-0.5, 0, 0.5]) shoot(game, game.boss.x + dx, game.boss.y);
     stepGame(game, {}, 1 / 60);
     expect(game.boss.hp).toBe(hp - 3);
     expect(game.events.filter((e) => e.type === 'armor')).toHaveLength(1);
     expect(game.boss.flash).toBeGreaterThan(0);
     // Its wings count: a shot near the tip hits, one past it doesn't.
-    expect(touchingBoss(game.boss, { x: game.boss.x + BOSS.rx - 0.1, y: game.boss.y }, RULES.shotRadius)).toBe(true);
-    expect(touchingBoss(game.boss, { x: game.boss.x + BOSS.rx + 0.3, y: game.boss.y }, RULES.shotRadius)).toBe(false);
+    expect(touchingBoss(game.boss, { x: game.boss.x + game.boss.rx - 0.1, y: game.boss.y }, RULES.shotRadius)).toBe(true);
+    expect(touchingBoss(game.boss, { x: game.boss.x + game.boss.rx + 0.3, y: game.boss.y }, RULES.shotRadius)).toBe(false);
   });
 
   it('down, it scores, blows up, leaves a power-up, and the next level starts', () => {
@@ -112,7 +266,7 @@ describe('Sky Raid boss', () => {
     const score = game.score;
     const { x, y } = game.boss;
     game.boss.hp = 1;
-    game.shots.push({ x, y, vx: 0 });
+    shoot(game, x, y);
     stepGame(game, {}, 1 / 60);
     expect(game.boss).toBeNull();
     expect(game.score).toBe(score + bossRules(2).points);
@@ -127,17 +281,20 @@ describe('Sky Raid boss', () => {
     const game = settled();
     const { health } = game;
     const { hp } = game.boss;
-    Object.assign(game.player, { x: game.boss.x, y: game.boss.y - BOSS.ry - 0.2 });
-    game.boss.aimedIn = game.boss.fanIn = Infinity; // only the ramming counts
+    Object.assign(game.player, { x: game.boss.x, y: game.boss.y - game.boss.ry - 0.2 });
+    game.boss.guns.length = 0; // only the ramming counts
     stepGame(game, {}, 1 / 60);
     expect(game.health).toBe(health - DAMAGE.bossRam);
     expect(game.boss.hp).toBe(hp);
   });
 
   it('a new boss starts above the field, at full life', () => {
-    const boss = makeBoss(3, FIELD.height / 2);
-    expect(boss.y - BOSS.ry).toBeGreaterThan(FIELD.height / 2);
-    expect(boss.hp).toBe(bossRules(3).hp);
-    expect(boss.entering).toBe(true);
+    for (const kind of BOSS_ORDER) {
+      const boss = makeBoss(3, FIELD.height / 2, kind);
+      expect(boss.y - boss.ry, kind).toBeGreaterThan(FIELD.height / 2);
+      expect(boss.hp, kind).toBe(boss.maxHp);
+      expect(boss.entering, kind).toBe(true);
+    }
+    expect(makeBoss(3, FIELD.height / 2).kind).toBe('carrier'); // the level's, unless told
   });
 });

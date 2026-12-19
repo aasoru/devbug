@@ -40,9 +40,10 @@ export function readCheats(stored) {
   return cheats;
 }
 
-// The boss comes in now (during the waves; nothing if it's already on).
-export function bossNow(game) {
-  if (game.stage === 'wave') bossArrives(game);
+// The level's boss comes in now (during the waves; nothing if it's already on). Or a `kind` of
+// boss, whatever the level, in place of any that's on: to try each one.
+export function bossNow(game, kind) {
+  if (kind || game.stage === 'wave') bossArrives(game, kind);
 }
 
 // On to the next level, boss or no boss.
@@ -59,7 +60,7 @@ export function snapshot(game) {
     level: game.level,
     stage: game.stage,
     stageTime: game.stageTime,
-    boss: game.boss ? `${game.boss.hp}/${game.boss.maxHp}` : '—',
+    boss: game.boss ? `${game.boss.kind} ${game.boss.hp}/${game.boss.maxHp}` : '—',
     health: game.health,
     shield: game.power.shield,
     seed: game.seed,

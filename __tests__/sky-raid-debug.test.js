@@ -62,6 +62,15 @@ describe('Sky Raid debug', () => {
     expect([game.level, game.stage, game.nextSpawn]).toEqual([2, 'wave', LULL]);
   });
 
+  it('any boss can be brought at any level, in place of the one on', () => {
+    const game = cheating({});
+    bossNow(game, 'fortress');
+    expect(game.boss).toMatchObject({ kind: 'fortress', level: 1 });
+    bossNow(game, 'laser');
+    expect(game.boss.kind).toBe('laser');
+    expect(snapshot(game).boss).toBe(`laser ${game.boss.hp}/${game.boss.maxHp}`);
+  });
+
   it('health can be set between 1 and full', () => {
     const game = cheating({});
     setHealth(game, 50);

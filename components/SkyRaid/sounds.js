@@ -7,6 +7,15 @@
 export const SOUNDS = {
   shot: [{ wave: 'square', from: 1400, to: 600, duration: 0.07, volume: 0.035 }],
   armor: [{ wave: 'square', from: 320, to: 200, duration: 0.06, volume: 0.07 }], // a tough enemy hit, still flying
+  deflected: [{ wave: 'triangle', from: 2400, to: 1900, duration: 0.05, volume: 0.05 }], // off a shielded core: a ping, no harm done
+  charge: [ // a boss's beam warming up: a rising whine, as long as the warning
+    { wave: 'sine', from: 180, to: 900, duration: 1.1, volume: 0.06 },
+    { wave: 'triangle', from: 360, to: 1800, duration: 1.1, volume: 0.025 },
+  ],
+  laser: [ // the beam fires: a low buzz with a hiss
+    { wave: 'sawtooth', from: 110, to: 90, duration: 1.2, volume: 0.07 },
+    { wave: 'noise', from: 5000, to: 1500, duration: 0.5, volume: 0.08 },
+  ],
   hit: [ // damage gets through to health: harsh and low
     { wave: 'sawtooth', from: 520, to: 80, duration: 0.4, volume: 0.1 },
     { wave: 'noise', from: 3000, to: 300, duration: 0.25, volume: 0.15 },

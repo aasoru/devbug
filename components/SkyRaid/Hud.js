@@ -70,7 +70,7 @@ export function Hud({ t, phase, panel, settings, hud, best, expanded, actions, p
       <div role="status" className="pointer-events-none absolute inset-x-0 top-1/3 text-center text-3xl font-bold text-white text-shadow-md text-shadow-black">
         {banner}
       </div>
-      {boss.max > 0 && <BossBar t={t} hp={boss.hp} max={boss.max} />}
+      {boss.max > 0 && <BossBar t={t} kind={boss.kind} hp={boss.hp} max={boss.max} />}
       <PowerBars t={t} powers={powers} />
       {menu && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 overflow-y-auto bg-black/60 p-6 text-center text-white">

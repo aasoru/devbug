@@ -1,95 +1,106 @@
-// Sky Raid's boss, without React or 3D: the ship that closes each level. It comes down from the
-// top and stays there, never lower, sliding from side to side; it fires fans of shots down the
-// field and, between them, a missile at the player. Ships keep coming no more while it's there,
-// and the level only ends when it goes down. One boss, tougher each level: more life, wider and
-// more frequent fans, a faster slide.
+// Sky Raid's bosses, without React or 3D: the ship that closes each level. Whichever it is
+// (bossDesigns.js), it comes down from the top and stays there, never lower, sliding from side to
+// side and firing its guns (bossWeapons.js). The waves stop while it's there (only its own
+// launched ships come), and the level only ends when it goes down.
 
-import { ENEMY_SHOT_SPEED } from './enemies';
+import { BOSS_DESIGNS, BOSS_ORDER } from './bossDesigns';
+import { fireGuns, makeGun } from './bossWeapons';
 
 export const BOSS = {
-  // Its hitbox is an ellipse as wide and as tall as the model, so shots meet the wings too.
-  rx: 1.45,
-  ry: 0.85,
-  hoverY: 5.2, // where it stays (the top of the field is 7)
   enterSpeed: 2.5, // units/s on its way down
+  headroom: 0.95, // from the top of the field to the top of its hitbox once it's in place
   margin: 0.3, // from the sides at the ends of its slide
-  fanSpread: 1.1, // rad between a fan's outermost shots
-  aimedSpeed: 7, // its missiles, a little faster than its fans: the ones to watch
-  firstFan: 1, // s after it stops before its first fan
-  firstAimed: 2,
 };
 export const BOSS_FLASH = 0.08; // s it shows a hit (short: it's hit often)
 
-// How tough the boss of `level` is. Growth stops at the limits, so later levels stay fair.
-export function bossRules(level) {
-  const n = level - 1;
-  return {
-    hp: 36 + 12 * n,
-    points: 1000 * level,
-    sweep: Math.min(0.9, 0.45 + 0.07 * n), // rad/s of its side-to-side swing
-    fanEvery: Math.max(1.3, 2.4 - 0.18 * n), // s
-    fanShots: Math.min(11, 5 + n),
-    aimedEvery: Math.max(0.9, 1.8 - 0.15 * n), // s
-  };
+export const bossKind = (level) => BOSS_ORDER[(level - 1) % BOSS_ORDER.length];
+// How many times the order has come round by `level` (0 the first time): how tough its boss is.
+export const bossLap = (level) => Math.floor((level - 1) / BOSS_ORDER.length);
+
+// What the boss of `level` is like (of `kind`, if given: debug can bring any boss anywhere).
+export function bossRules(level, kind = bossKind(level)) {
+  return { kind, points: 1000 * level, ...BOSS_DESIGNS[kind].rules(bossLap(level)) };
 }
 
-// The boss of `level`, just above the top of a field `halfH` high.
-export function makeBoss(level, halfH) {
-  const { hp } = bossRules(level);
+// The boss of `level` (of `kind`, if given), just above the top of a field `halfH` high. Its
+// life counts its turrets' too, so the HUD's bar empties as they go.
+export function makeBoss(level, halfH, kind = bossKind(level)) {
+  const { rx, ry, turrets = [] } = BOSS_DESIGNS[kind];
+  const { points, hp, turretHp = 0, sweep, guns } = bossRules(level, kind);
+  const armed = guns.map(makeGun);
+  const life = hp + turretHp * turrets.length;
   return {
+    kind,
     level,
+    points,
+    rx,
+    ry,
+    sweep,
+    hoverY: halfH - BOSS.headroom - ry, // where it stays
     x: 0,
-    y: halfH + BOSS.ry + 0.5,
+    y: halfH + ry + 0.5,
     vx: 0,
-    hp,
-    maxHp: hp,
+    hp: life,
+    maxHp: life,
     entering: true,
     age: 0, // s since it stopped at the top
     flash: 0,
-    fanIn: BOSS.firstFan,
-    aimedIn: BOSS.firstAimed,
+    turrets: turrets.map(({ dx, dy, r }) => ({ dx, dy, r, hp: turretHp, flash: 0, down: false })),
+    guns: armed,
+    beams: armed.flatMap((gun) => gun.beams ?? []),
   };
 }
 
-// Whether something round (radius r) at o touches the boss.
-export const touchingBoss = (boss, o, r) => ((o.x - boss.x) / (BOSS.rx + r)) ** 2 + ((o.y - boss.y) / (BOSS.ry + r)) ** 2 < 1;
+// Whether something round (radius r) at o touches the boss (its hitbox is an ellipse as wide
+// and as tall as the model, so shots meet the wings too).
+export const touchingBoss = (boss, o, r) => ((o.x - boss.x) / (boss.rx + r)) ** 2 + ((o.y - boss.y) / (boss.ry + r)) ** 2 < 1;
+
+// Whether its core is still shielded: while any of its turrets stands.
+export const shielded = (boss) => boss.turrets.some((turret) => turret.hp > 0);
 
 // Moves the boss by dt on a field `halfW` wide: down to its place, then side to side across it,
 // starting from the middle.
 export function moveBoss(boss, dt, halfW) {
   boss.flash = Math.max(0, boss.flash - dt);
+  for (const turret of boss.turrets) turret.flash = Math.max(0, turret.flash - dt);
   if (boss.entering) {
-    boss.y = Math.max(BOSS.hoverY, boss.y - BOSS.enterSpeed * dt);
-    if (boss.y === BOSS.hoverY) boss.entering = false;
+    boss.y = Math.max(boss.hoverY, boss.y - BOSS.enterSpeed * dt);
+    if (boss.y === boss.hoverY) boss.entering = false;
     return;
   }
   boss.age += dt;
-  const { sweep } = bossRules(boss.level);
-  const reach = halfW - BOSS.rx - BOSS.margin;
-  boss.x = reach * Math.sin(boss.age * sweep);
-  boss.vx = reach * sweep * Math.cos(boss.age * sweep); // so the scene can bank it into the slide
+  const reach = halfW - boss.rx - BOSS.margin;
+  boss.x = reach * Math.sin(boss.age * boss.sweep);
+  boss.vx = reach * boss.sweep * Math.cos(boss.age * boss.sweep); // so the scene can bank it into the slide
 }
 
-// Counts down the boss's guns by dt and adds what it fires to `shots`. Nothing while it's still
-// on its way down.
-export function bossFire(boss, player, dt, shots) {
-  if (boss.entering) return;
-  const { fanEvery, fanShots, aimedEvery } = bossRules(boss.level);
-  const y = boss.y - BOSS.ry;
-  boss.fanIn -= dt;
-  if (boss.fanIn <= 0) {
-    boss.fanIn += fanEvery;
-    for (let i = 0; i < fanShots; i++) {
-      const angle = -BOSS.fanSpread / 2 + (i * BOSS.fanSpread) / (fanShots - 1); // 0 is straight down
-      shots.push({ x: boss.x, y, vx: Math.sin(angle) * ENEMY_SHOT_SPEED, vy: -Math.cos(angle) * ENEMY_SHOT_SPEED, kind: 'shot' });
+// Fires the boss's guns by dt (into the game's shots, enemies and events). Nothing while it's
+// still on its way down.
+export function bossFire(boss, game, dt) {
+  if (!boss.entering) fireGuns(boss, game, dt);
+}
+
+// One of the player's shots (radius r) against the boss: a turret it touches loses a point of
+// life, else the core does, unless it's shielded. Returns 'hit', 'deflected' or null (a miss).
+export function shootBoss(boss, shot, r) {
+  for (const turret of boss.turrets) {
+    if (turret.hp > 0 && (shot.x - boss.x - turret.dx) ** 2 + (shot.y - boss.y - turret.dy) ** 2 < (turret.r + r) ** 2) {
+      turret.hp -= 1;
+      turret.flash = BOSS_FLASH;
+      boss.hp -= 1;
+      return 'hit';
     }
   }
-  boss.aimedIn -= dt;
-  if (boss.aimedIn <= 0) {
-    boss.aimedIn += aimedEvery;
-    const dx = player.x - boss.x;
-    const dy = player.y - y;
-    const length = Math.hypot(dx, dy) || 1;
-    shots.push({ x: boss.x, y, vx: (dx / length) * BOSS.aimedSpeed, vy: (dy / length) * BOSS.aimedSpeed, kind: 'missile' });
-  }
+  if (!touchingBoss(boss, shot, r)) return null;
+  if (shielded(boss)) return 'deflected';
+  boss.hp -= 1;
+  boss.flash = BOSS_FLASH;
+  return 'hit';
+}
+
+// Turrets shot down since the last call, each marked so it's reported only once.
+export function turretsDown(boss) {
+  const down = boss.turrets.filter((turret) => turret.hp <= 0 && !turret.down);
+  for (const turret of down) turret.down = true;
+  return down;
 }

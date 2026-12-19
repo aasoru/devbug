@@ -6,7 +6,8 @@
 // replayed exactly in tests.
 // Each step also lists what happened in it (game.events: shots, blasts, hits) for the sound.
 
-import { BOSS_FLASH, bossFire, bossRules, makeBoss, moveBoss, touchingBoss } from './boss';
+import { bossFire, makeBoss, moveBoss, shootBoss, touchingBoss, turretsDown } from './boss';
+import { beamOn } from './bossWeapons';
 import { absorb, MAX_HEALTH, worst } from './damage';
 import { enemyFire, ENEMY_TYPES, HIT_FLASH, makeEnemy, moveEnemy, pickType } from './enemies';
 import { LEVEL_LENGTH, LULL, levelRules } from './levels';
@@ -76,7 +77,8 @@ export function createGame(seed = Date.now(), { level = 1, cheats = null } = {})
     blasts: [], // explosions: { x, y, kind (an enemy type or 'player'), age }
     pickups: [], // power-ups falling down the field: { x, y, kind, age }
     power: noPowers(), // what the plane has now
-    // What happened in the last step: { type: 'shot' | 'armor' | 'hit' | 'shieldDown' | 'power' | 'blast' | 'level' | 'boss', kind?, level? }
+    // What happened in the last step: { type: 'shot' | 'armor' | 'deflected' | 'hit' | 'shieldDown' | 'power' | 'blast' | 'level'
+    //   | 'boss' | 'charge' | 'laser', kind?, level? } (charge, laser: a boss's beam warning, then firing)
     events: [],
     nextShot: 0,
     nextSpawn: 0.6,
@@ -159,11 +161,11 @@ function fire(game, input, dt) {
   }
 }
 
-// The level's boss comes in: no more waves until it goes down.
-export function bossArrives(game) {
+// The level's boss comes in (or `kind` of boss, for debug): no more waves until it goes down.
+export function bossArrives(game, kind) {
   game.stage = 'boss';
   game.stageTime = 0;
-  game.boss = makeBoss(game.level, HALF_H);
+  game.boss = makeBoss(game.level, HALF_H, kind);
   game.events.push({ type: 'boss' });
 }
 
@@ -171,9 +173,9 @@ export function bossArrives(game) {
 // and the next level, which starts with a lull.
 function bossDown(game) {
   const { boss } = game;
-  game.score += bossRules(boss.level).points;
+  game.score += boss.points;
   blowUp(game, boss, 'boss');
-  for (const side of [-1, 1]) game.blasts.push({ x: boss.x + side * 1.1, y: boss.y + 0.2, kind: 'heavy', age: 0 });
+  for (const side of [-1, 1]) game.blasts.push({ x: boss.x + side * boss.rx * 0.75, y: boss.y + 0.2, kind: 'heavy', age: 0 });
   game.pickups.push(maybeDrop('boss', boss.x, boss.y, game.random));
   startLevel(game, boss.level + 1);
 }
@@ -188,7 +190,7 @@ export function startLevel(game, level) {
   game.events.push({ type: 'level', level });
 }
 
-// The player hit by a shot or rammed by an enemy (or into the boss): the shield takes the hit if
+// The player hit by a shot, a boss's beam or rammed by an enemy (or into a boss): the shield takes the hit if
 // it's up, and goes; otherwise the attack's damage (damage.js) comes off health. Then a moment of
 // safety, shorter if the shield took it. At no health the plane goes down.
 function hitPlayer(game) {
@@ -196,14 +198,15 @@ function hitPlayer(game) {
   const shot = game.enemyShots.find((s) => touching(s, RULES.shotRadius, player, RULES.playerRadius));
   const enemy = game.enemies.find((e) => !e.down && touching(e, ENEMY_TYPES[e.type].radius, player, RULES.playerRadius));
   const rammed = game.boss && touchingBoss(game.boss, player, RULES.playerRadius); // it's none the worse
-  if (!shot && !enemy && !rammed) return;
+  const beam = game.boss && beamOn(game.boss, player, RULES.playerRadius);
+  if (!shot && !enemy && !rammed && !beam) return;
   if (shot) shot.spent = true;
   if (enemy) {
     enemy.down = true;
     blowUp(game, enemy, enemy.type);
   }
   // The shield breaking sounds and looks different from damage getting through.
-  const damage = game.cheats?.invulnerable ? 0 : worst(shot?.kind, enemy && 'ram', rammed && 'bossRam'); // hit, but unhurt
+  const damage = game.cheats?.invulnerable ? 0 : worst(shot?.kind, enemy && 'ram', rammed && 'bossRam', beam && 'laser'); // hit, but unhurt
   if (absorb(game, damage)) {
     game.events.push({ type: 'shieldDown' });
     game.invulnerable = SHIELD_GRACE;
@@ -243,7 +246,7 @@ export function stepGame(game, input = {}, rawDt = 0) {
   }
 
   // A minute of waves, then the boss. Enemies come in from the top, as many and of the kinds the
-  // level sends, until the boss arrives.
+  // level sends, until the boss arrives (a carrier launches its own, bossWeapons.js).
   game.stageTime += dt;
   if (game.stage === 'wave' && game.stageTime >= LEVEL_LENGTH) bossArrives(game);
   // A debug session may send other kinds, more or fewer, or none (spawnRate 0).
@@ -277,7 +280,7 @@ export function stepGame(game, input = {}, rawDt = 0) {
   }
   if (game.boss) {
     moveBoss(game.boss, dt, HALF_W);
-    bossFire(game.boss, player, dt, game.enemyShots);
+    bossFire(game.boss, game, dt);
   }
 
   // Shots against enemies: the shot goes; the enemy loses a point of toughness, and at none it
@@ -302,21 +305,24 @@ export function stepGame(game, input = {}, rawDt = 0) {
     }
   }
 
-  // Shots against the boss, once it's on the field: each takes a point of its life. One armour
-  // sound a step at most (a triple volley can land three hits at once).
+  // Shots against the boss, once it's on the field: each takes a point of its life (or of a
+  // turret's), unless its shielded core turns it away. One sound a step at most (a triple volley
+  // can land three hits at once); a turret shot down blows up.
   const { boss } = game;
   if (boss && boss.y < HALF_H) {
     let hit = false;
+    let deflected = false;
     for (const shot of game.shots) {
-      if (!shot.spent && boss.hp > 0 && touchingBoss(boss, shot, RULES.shotRadius)) {
-        shot.spent = true;
-        boss.hp -= 1;
-        boss.flash = BOSS_FLASH;
-        hit = true;
-      }
+      if (shot.spent || boss.hp <= 0) continue;
+      const result = shootBoss(boss, shot, RULES.shotRadius);
+      if (result) shot.spent = true;
+      if (result === 'hit') hit = true;
+      if (result === 'deflected') deflected = true;
     }
+    for (const turret of turretsDown(boss)) blowUp(game, { x: boss.x + turret.dx, y: boss.y + turret.dy }, 'heavy');
     if (boss.hp <= 0) bossDown(game);
     else if (hit) game.events.push({ type: 'armor' });
+    else if (deflected) game.events.push({ type: 'deflected' });
   }
 
   // Pickups flown into are taken (even while blinking after a hit: they're good news).

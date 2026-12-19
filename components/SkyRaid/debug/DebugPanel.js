@@ -5,6 +5,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { BOSS_ORDER } from '../bossDesigns';
 import { ENEMY_TYPES } from '../enemies';
 import { collect, POWER_UPS } from '../powerUps';
 import { bossNow, setHealth, skipLevel, SPAWN_RATES, SPEEDS } from './cheats';
@@ -68,6 +69,14 @@ export function DebugPanel({ cheats, onChange, game, onClose }) {
         <Row>
           <Small onClick={act(bossNow)}>Boss now</Small>
           <Small onClick={act(skipLevel)}>Next level</Small>
+        </Row>
+      </Section>
+
+      <Section title="Bosses (any level, now)">
+        <Row>
+          {BOSS_ORDER.map((kind) => (
+            <Small key={kind} onClick={act((g) => bossNow(g, kind))}>{kind}</Small>
+          ))}
         </Row>
       </Section>
 

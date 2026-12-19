@@ -1,14 +1,15 @@
 // Sky Raid's damage, without React or 3D: the plane has a health bar instead of lives, and each
 // kind of attack takes its own share of it. The shield (powerUps.js) takes one whole hit instead,
-// whatever its damage, and goes. The table grows as new weapons come in (lasers…).
+// whatever its damage, and goes. The table grows as new weapons come in.
 
 export const MAX_HEALTH = 100;
 
 export const DAMAGE = {
-  shot: 10, // a plain shot: most enemies' and the boss's fans
-  missile: 20, // an aimed shot (heavies, the boss)
+  shot: 10, // a plain shot: most enemies' and the bosses' light ones
+  missile: 20, // a heavy's aimed shot, the bosses' missiles
+  laser: 30, // a boss's beam: it gives a warning first
   ram: 25, // flying into an enemy (it goes down too)
-  bossRam: 35, // flying into the boss (it doesn't)
+  bossRam: 35, // flying into a boss (it doesn't mind)
 };
 
 // The damage of whatever hits the plane at once (a shot's kind, a ram…): the worst one counts,
