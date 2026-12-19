@@ -68,6 +68,8 @@ describe('Sky Raid keys', () => {
     expect(keyAction('Enter', at('menu'))).toBe('start');
     expect(keyAction(' ', at('over'))).toBe('start');
     expect(keyAction('Enter', at('paused'))).toBe('resume');
+    expect(keyAction('Enter', at('cleared'))).toBe('nextLevel'); // on with the game, not a new one
+    expect(keyAction('Escape', at('cleared'))).toBeNull();
     expect(keyAction(' ', at('playing'))).toBeNull(); // Space fires while playing
   });
 

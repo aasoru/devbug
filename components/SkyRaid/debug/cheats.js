@@ -2,7 +2,6 @@
 // game loads the debug tools behind a constant the build fills in (Game.js), so none of this
 // reaches the published site. The engine reads the settings it needs from game.cheats.
 
-import { MAX_HEALTH } from '../damage';
 import { bossArrives, nextLevel } from '../engine';
 import { LULL } from '../levels';
 
@@ -51,9 +50,9 @@ export function nextWaveNow(game) {
   if (game.stage === 'wave' && next) game.stageTime = Math.max(game.stageTime, LULL + next.at);
 }
 
-// Sets the plane's health, between 1 and full (0 would be a crash, not a setting).
+// Sets the plane's health, between 1 and its full bar (0 would be a crash, not a setting).
 export function setHealth(game, health) {
-  game.health = Math.min(MAX_HEALTH, Math.max(1, Math.round(health)));
+  game.health = Math.min(game.plane.maxHealth, Math.max(1, Math.round(health)));
 }
 
 // What the debug stats show of a game, as plain values.

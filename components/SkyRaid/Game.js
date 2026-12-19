@@ -6,16 +6,18 @@ import { Canvas } from '@react-three/fiber';
 import { twMerge } from 'tailwind-merge';
 
 import { useFullscreen } from '@/hooks/useFullscreen';
-import { MAX_HEALTH } from './damage';
-import { createGame } from './engine';
+import { createGame, nextLevel } from './engine';
 import { noPowers } from './powerUps';
+import { planeFor } from './progress';
 import { Hud } from './Hud';
 import { translator } from './i18n';
 import { keyAction } from './keys';
 import { Scene } from './Scene';
 import { useBestScore } from './hooks/useBestScore';
+import { useCampaign } from './hooks/useCampaign';
 import { useKeyboardControls } from './hooks/useKeyboardControls';
 import { usePanel } from './hooks/usePanel';
+import { useProgress } from './hooks/useProgress';
 import { useSettings } from './hooks/useSettings';
 import { useSoundEffects } from './hooks/useSoundEffects';
 
@@ -26,12 +28,13 @@ const DEBUG = process.env.NODE_ENV === 'development';
 const DebugTools = DEBUG ? dynamic(() => import('./debug/DebugTools').then((m) => m.DebugTools), { ssr: false }) : null;
 const Hitboxes = DEBUG ? dynamic(() => import('./debug/Hitboxes').then((m) => m.Hitboxes), { ssr: false }) : null;
 
-// Behind the start menu, a fresh game at the level a game would start at: the HUD and the sky
-// show that level, and the scene's reports agree with them. cheats: the debug settings, if any
-// (a fixed seed plays the same game every time).
-const fresh = (level, cheats = null) => createGame(cheats?.seed ?? Date.now(), { level, cheats });
-const newHud = (level) => ({
-  score: 0, health: MAX_HEALTH, powers: noPowers(), seconds: 0, level, stage: 'wave', stageSeconds: 0, boss: { hp: 0, max: 0, kind: null }, won: false,
+// Behind the start menu, a fresh game at the level a game would start at, with the plane the
+// hangar's upgrades make: the HUD and the sky show that level, and the scene's reports agree with
+// them. cheats: the debug settings, if any (a fixed seed plays the same game every time).
+const fresh = (level, plane, cheats = null) => createGame(cheats?.seed ?? Date.now(), { level, plane, cheats });
+const newHud = (level, plane) => ({
+  score: 0, health: plane.maxHealth, maxHealth: plane.maxHealth, powers: { ...noPowers(), shield: plane.shieldEachLevel }, seconds: 0, level,
+  stage: 'wave', stageSeconds: 0, boss: { hp: 0, max: 0, kind: null }, won: false,
 });
 
 const FRAME = {
@@ -41,18 +44,25 @@ const FRAME = {
 };
 
 // The game: its state (in a ref — it changes 60 times a second), the phase (menu, playing,
-// paused, over), the panel open over the menus (settings, debug), and what the HUD shows (score,
-// health, level, boss…), which only changes now and then. It pauses on its own when the tab goes
-// to the background or full screen ends.
+// paused, cleared — a level's boss down, waiting to go on —, over), the panel open over the menus
+// (settings, hangar, debug), what the HUD shows (score, health, level, boss…), which only changes
+// now and then, and the player's progress (credits, upgrades, levels reached), banked as a level
+// is cleared and when a game ends. It pauses on its own when the tab goes to the background or
+// full screen ends.
 export default function Game() {
   const container = useRef(null);
   const [phase, setPhase] = useState('menu');
   const panels = usePanel();
   const [settings, updateSettings] = useSettings();
-  const [firstGame] = useState(() => fresh(settings.startLevel)); // made once, not on every render
+  const [progress, changeProgress] = useProgress();
+  const plane = planeFor(progress.upgrades);
+  const startLevel = Math.min(settings.startLevel, progress.reached); // only levels reached
+  const [firstGame] = useState(() => fresh(startLevel, plane)); // made once, not on every render
   const game = useRef(firstGame);
+  const [hud, setHud] = useState(() => newHud(startLevel, plane));
+  const campaign = useCampaign(game, setHud, changeProgress);
   const cheats = useRef(null); // the debug settings (development only; debug/useCheats.js)
-  const [hud, setHud] = useState(() => newHud(settings.startLevel));
+  const [earned, setEarned] = useState(0); // credits the last cleared level brought in
   const [best, recordBest] = useBestScore();
   const sound = useSoundEffects(settings.sound);
   const t = translator(settings.language);
@@ -66,24 +76,30 @@ export default function Game() {
     container.current?.focus();
     sound.unlock(); // a click or key press: the browser lets the game make sound from now on
   };
+  // A new game at `level` (or an empty field behind the start menu), with the plane as upgraded.
+  const reset = (level = startLevel) => {
+    game.current = fresh(level, plane, cheats.current);
+    campaign.newGame();
+    setHud(newHud(level, plane));
+  };
   const start = () => {
-    game.current = fresh(settings.startLevel, cheats.current);
-    setHud(newHud(settings.startLevel));
+    reset();
     play();
   };
   const quit = () => {
-    game.current = fresh(settings.startLevel, cheats.current); // an empty field behind the start menu
-    setHud(newHud(settings.startLevel));
+    if (phase === 'playing' || phase === 'paused') campaign.bankScore(game.current.score); // nothing earned is lost
+    reset();
     setPhase('menu');
     container.current?.focus();
   };
   const changeSettings = (change) => {
     updateSettings(change);
     if (change.sound) sound.unlock();
-    if (change.startLevel && phase === 'menu') {
-      game.current = fresh(change.startLevel, cheats.current);
-      setHud(newHud(change.startLevel));
-    }
+    if (change.startLevel && phase === 'menu') reset(change.startLevel);
+  };
+  const goOn = () => {
+    nextLevel(game.current);
+    play();
   };
   const toggleSound = () => changeSettings({ sound: !settings.sound });
 
@@ -91,6 +107,7 @@ export default function Game() {
     start,
     resume: play,
     pause: () => setPhase('paused'),
+    nextLevel: goOn,
     closePanel: panels.close,
     toggleAutoFire: () => changeSettings({ autoFire: !settings.autoFire }),
     toggleSound,
@@ -108,11 +125,18 @@ export default function Game() {
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, []);
 
-  const onChange = ({ over, ...shown }) => {
+  const onChange = ({ over, cleared, ...shown }) => {
     setHud(shown);
+    if (cleared) {
+      const next = shown.level + 1;
+      if (next > progress.reached) updateSettings({ startLevel: next }); // the next game starts where this one got to
+      setEarned(campaign.bankScore(shown.score, next));
+      setPhase('cleared');
+    }
     if (over) {
       setPhase('over');
       recordBest(shown.score);
+      campaign.bankScore(shown.score);
     }
   };
 
@@ -120,7 +144,11 @@ export default function Game() {
     start,
     resume: play,
     quit,
+    nextLevel: goOn,
     openSettings: () => panels.open('settings'),
+    openHangar: () => panels.open('hangar'),
+    buy: (item) => Boolean(campaign.buy(item, phase === 'menu')),
+    repair: campaign.repair,
     openDebug: DEBUG ? () => panels.open('debug') : undefined, // the pause menu offers it in development
     closePanel: panels.close,
     changeSettings,
@@ -147,13 +175,18 @@ export default function Game() {
         phase={phase}
         panel={panels.panel}
         settings={settings}
+        progress={progress}
+        earned={earned}
+        startLevel={startLevel}
         hud={hud}
         best={best}
         expanded={screen.expanded}
         actions={actions}
         panelButtonRef={panels.buttonRef}
       />
-      {DebugTools && <DebugTools game={game} cheatsRef={cheats} open={panels.panel === 'debug'} onClose={panels.close} />}
+      {DebugTools && (
+        <DebugTools game={game} cheatsRef={cheats} changeProgress={changeProgress} open={panels.panel === 'debug'} onClose={panels.close} />
+      )}
     </div>
   );
 }

@@ -112,9 +112,13 @@ test.describe('Sky Raid', () => {
     await expect(page.getByText('Disparo manual')).toBeHidden();
   });
 
-  test('the start screen picks the starting level, and remembers it; the picker keeps its keys', async ({ page }) => {
+  test('the start screen picks the starting level among those reached, and remembers it; the picker keeps its keys', async ({ page }) => {
     await page.goto('/sky-raid');
     const level = page.getByRole('combobox', { name: 'Starting level' });
+    await expect(level.locator('option')).toHaveCount(1); // a first visit: level 1 only
+    await page.evaluate(() => localStorage.setItem('sky-raid:progress', JSON.stringify({ credits: 0, reached: 5, upgrades: {} })));
+    await page.reload();
+    await expect(level.locator('option')).toHaveCount(5);
     // What an arrow key does on a closed <select> depends on the system (it opens the list on macOS,
     // changes the option elsewhere): what matters is that the game doesn't swallow the key.
     await page.evaluate(() => {
@@ -131,6 +135,36 @@ test.describe('Sky Raid', () => {
     await expect(level).toHaveValue('3');
     await page.getByRole('button', { name: 'Start' }).click();
     await expect(page.getByRole('status')).toHaveText('Level 3');
+  });
+
+  test('the hangar sells upgrades for credits, says what happened, and remembers them', async ({ page }) => {
+    await page.goto('/sky-raid');
+    await page.evaluate(() => localStorage.setItem('sky-raid:progress', JSON.stringify({ credits: 1000, reached: 1, upgrades: {} })));
+    await page.reload();
+    await expect(page.getByTestId('sky-raid-credits')).toHaveText('Credits 1000');
+    const hangarButton = page.getByRole('button', { name: 'Hangar' });
+    await hangarButton.click();
+    const hangar = page.getByRole('heading', { name: 'Hangar' });
+    await expect(hangar).toBeVisible();
+    const armor = page.getByRole('button', { name: 'Buy · 300' });
+    await expect(armor).toBeFocused(); // focus moves in, on the first upgrade
+    await expect(armor).toHaveAccessibleDescription(/Armor.*0 of 3/);
+    await expect(page.getByRole('button', { name: /Repair/ })).toHaveCount(0); // before a game the plane is as good as new
+    await armor.click();
+    const said = page.getByTestId('sky-raid-hangar-said'); // a status line: screen readers hear it
+    await expect(said).toHaveRole('status');
+    await expect(said).toHaveText('Armor: bought');
+    await expect(page.getByTestId('sky-raid-credits')).toHaveText('Credits 700');
+    await expect(page.getByRole('meter', { name: 'Health' })).toHaveAttribute('aria-valuemax', '125');
+    await page.getByRole('button', { name: 'Buy · 1500' }).click(); // the shield: too dear
+    await expect(said).toHaveText('800 credits short');
+    await page.keyboard.press('Escape');
+    await expect(hangar).toBeHidden();
+    await expect(hangarButton).toBeFocused(); // back where it was opened
+    await page.reload();
+    await expect(page.getByTestId('sky-raid-credits')).toHaveText('Credits 700');
+    await page.getByRole('button', { name: 'Hangar' }).click();
+    await expect(page.getByRole('button', { name: 'Buy · 700' })).toHaveAccessibleDescription(/Armor.*1 of 3/);
   });
 
   test('the sound switch in the settings and M switch the sound, and it is remembered', async ({ page }) => {

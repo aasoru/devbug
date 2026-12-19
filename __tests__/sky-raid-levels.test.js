@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createGame, FIELD, RULES, stepGame } from '@/components/SkyRaid/engine';
+import { createGame, FIELD, nextLevel, RULES, stepGame } from '@/components/SkyRaid/engine';
 import { enemyAt, ENEMY_TYPES, sideMargin } from '@/components/SkyRaid/enemies';
 import { LEVEL_COUNT, levelWaves, LULL } from '@/components/SkyRaid/levels';
 
@@ -95,12 +95,26 @@ describe('Sky Raid levels', () => {
     expect(game.stage).toBe('boss');
   });
 
-  it('down, the boss moves the game up a level, which says so and starts over with a lull and its own waves', () => {
+  it('down, the boss clears the level: a moment later the game waits for the player, with nothing coming', () => {
     const game = untilBoss(playing());
     run(game, 20); // left alone a while: no new level while the boss is on
     expect(game.level).toBe(1);
     finishBoss(game);
-    expect(game).toMatchObject({ level: 2, stage: 'wave', stageTime: 0, nextWave: 0, waves: levelWaves(2) });
+    expect(game).toMatchObject({ level: 1, stage: 'cleared', cleared: false });
+    run(game, RULES.clearedFor - 0.1);
+    expect(game.cleared).toBe(false); // its blast is still being seen
+    run(game, 0.2);
+    expect(game.cleared).toBe(true);
+    run(game, 30);
+    expect(game).toMatchObject({ level: 1, stage: 'cleared', boss: null, enemies: [] }); // waiting, however long
+  });
+
+  it('on to the next level: it says so and starts over with a lull and its own waves', () => {
+    const game = untilBoss(playing());
+    finishBoss(game);
+    run(game, RULES.clearedFor + 0.1);
+    nextLevel(game);
+    expect(game).toMatchObject({ level: 2, stage: 'wave', stageTime: 0, nextWave: 0, waves: levelWaves(2), cleared: false });
     expect(game.events).toContainEqual({ type: 'level', level: 2 });
   });
 
@@ -110,6 +124,7 @@ describe('Sky Raid levels', () => {
     untilBoss(game);
     expect(game.boss.level).toBe(4); // its own level's boss
     finishBoss(game);
+    nextLevel(game);
     expect(game.level).toBe(5);
   });
 

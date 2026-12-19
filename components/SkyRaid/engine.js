@@ -43,6 +43,9 @@ export const RULES = {
   wreckFor: 1.2,
   // s from beating the last boss to the end: its blast and the victory banner are seen first.
   victoryFor: 3,
+  // s from beating any other boss to the end of its level: its blast is seen, its power-up can
+  // still be caught, and then the game waits for the player (on to the next level, or the hangar).
+  clearedFor: 3,
   maxStep: 1 / 30, // longer steps (a slow frame, a background tab) are cut, so nothing tunnels
 };
 
@@ -58,27 +61,36 @@ export function makeRandom(seed) {
   };
 }
 
-// level: the level to start at (the start screen lets the player pick one). cheats: debug
+// The plane before any upgrade (progress.js makes the upgraded one): its full health, how much
+// faster than RULES.shotEvery it fires, and whether every level starts with the shield up.
+export const BASE_PLANE = { maxHealth: MAX_HEALTH, fireRate: 1, shieldEachLevel: false };
+
+// level: the level to start at (the start screen lets the player pick one). plane: what the
+// hangar's upgrades make of it (BASE_PLANE without any). cheats: debug
 // settings, in development only (debug/cheats.js): whether the waves come, invulnerability, game
 // speed. A real game has none.
-export function createGame(seed = Date.now(), { level = 1, cheats = null } = {}) {
+export function createGame(seed = Date.now(), { level = 1, plane = BASE_PLANE, cheats = null } = {}) {
   return {
     seed,
     cheats,
+    plane,
     random: makeRandom(seed),
     time: 0,
     startLevel: level,
     level,
-    stage: 'wave', // 'wave' (enemies coming), then 'boss' (the level's boss is on); 'won' at the end
+    // 'wave' (enemies coming), then 'boss' (the level's boss is on), then 'cleared' (it's down);
+    // 'won' after the last level's
+    stage: 'wave',
     stageTime: 0, // s into the stage
     waves: levelWaves(level), // every ship the level sends, in order: { at, type, x, speed }
     nextWave: 0, // the first of them still to come
     boss: null, // see makeBoss in boss.js
     over: false,
+    cleared: false, // the level's boss is down and its moment over: waiting to go on
     won: false, // the last level's boss is down
     ending: 0, // s left before a won game ends
     score: 0,
-    health: MAX_HEALTH, // see damage.js
+    health: plane.maxHealth, // see damage.js
     invulnerable: 0,
     wreck: 0, // s left of the player's crash; above 0 the plane is down
     player: { x: 0, y: RULES.playerY, vx: 0, vy: 0 },
@@ -87,7 +99,7 @@ export function createGame(seed = Date.now(), { level = 1, cheats = null } = {})
     enemies: [], // see enemyAt in enemies.js
     blasts: [], // explosions: { x, y, kind (an enemy type or 'player'), age }
     pickups: [], // power-ups falling down the field: { x, y, kind, age }
-    power: noPowers(), // what the plane has now
+    power: { ...noPowers(), shield: plane.shieldEachLevel }, // what the plane has now
     // What happened in the last step: { type: 'shot' | 'armor' | 'deflected' | 'hit' | 'shieldDown' | 'power' | 'blast' | 'level'
     //   | 'boss' | 'charge' | 'laser' | 'won', kind?, level? } (charge, laser: a boss's beam warning, then firing)
     events: [],
@@ -165,7 +177,7 @@ function fire(game, input, dt) {
   if (input.fire && game.nextShot <= 0) {
     for (const { side, vx } of volley(power)) game.shots.push({ x: player.x + side * RULES.gunX, y: player.y + RULES.playerRadius, vx });
     game.events.push({ type: 'shot' });
-    game.nextShot += shotInterval(power, RULES.shotEvery);
+    game.nextShot += shotInterval(power, RULES.shotEvery / game.plane.fireRate);
   } else if (game.nextShot < 0) {
     game.nextShot = 0;
   }
@@ -180,14 +192,23 @@ export function bossArrives(game, kind) {
 }
 
 // The boss goes down: its points, a big explosion (and two on its wings), a power-up for sure,
-// and the next level, which starts with a lull (or, after the last one, the game is won).
+// and the level is cleared (or, after the last one, the game is won).
 function bossDown(game) {
   const { boss } = game;
   game.score += boss.points;
   blowUp(game, boss, 'boss');
   for (const side of [-1, 1]) game.blasts.push({ x: boss.x + side * boss.rx * 0.75, y: boss.y + 0.2, kind: 'heavy', age: 0 });
   game.pickups.push(maybeDrop('boss', boss.x, boss.y, game.random));
-  nextLevel(game);
+  if (game.level < LEVEL_COUNT) clearLevel(game);
+  else win(game);
+}
+
+// The level's boss is down: a moment to see it blow up, then the game waits for the player
+// (game.cleared) to go on to the next level.
+function clearLevel(game) {
+  game.boss = null;
+  game.stage = 'cleared';
+  game.stageTime = 0;
 }
 
 // On to the next level, or, after the last one, the game is won.
@@ -204,6 +225,8 @@ export function startLevel(game, level) {
   game.stageTime = 0;
   game.waves = levelWaves(level);
   game.nextWave = 0;
+  game.cleared = false;
+  if (game.plane.shieldEachLevel) game.power.shield = true;
   game.events.push({ type: 'level', level });
 }
 
@@ -299,6 +322,7 @@ export function stepGame(game, input = {}, rawDt = 0) {
   // The level's waves, then its boss (a carrier launches ships of its own, bossWeapons.js).
   game.stageTime += dt;
   if (game.stage === 'wave') sendWaves(game);
+  if (game.stage === 'cleared' && game.stageTime >= RULES.clearedFor) game.cleared = true;
 
   for (const shot of game.shots) {
     shot.x += shot.vx * dt;

@@ -1,14 +1,14 @@
 import { twMerge } from 'tailwind-merge';
 
-import { MAX_HEALTH } from './damage';
 import { Meter } from './Meter';
 
 const LOW = 30; // at or under this, the bar turns red (its width already says how low)
 
-// The plane's health, top right: a bar, read as "70 of 100". With the shield up, a blue bubble
-// wraps it (the shield guards it: it takes the next hit), and it's read as "…, shielded".
-export function HealthBar({ t, health, shielded }) {
-  const text = t('outOf', health, MAX_HEALTH);
+// The plane's health, top right: a bar, read as "70 of 100" (max: its full bar, more with the
+// hangar's armor). With the shield up, a blue bubble wraps it (the shield guards it: it takes the
+// next hit), and it's read as "…, shielded".
+export function HealthBar({ t, health, max, shielded }) {
+  const text = t('outOf', health, max);
   return (
     <span
       data-testid="sky-raid-health"
@@ -20,7 +20,7 @@ export function HealthBar({ t, health, shielded }) {
       <Meter
         label={t('health')}
         value={health}
-        max={MAX_HEALTH}
+        max={max}
         text={shielded ? `${text}, ${t('shielded')}` : text}
         fill={health <= LOW ? 'bg-red-400' : 'bg-emerald-400'}
         className="w-24"

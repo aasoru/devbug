@@ -135,14 +135,17 @@ export function Scene({ game, playing, level, keys, autoFire, sound, onChange })
     const bossHp = g.boss?.hp ?? 0;
     const bossKind = g.boss?.kind ?? null;
     const seen = last.current;
-    if (!seen || g.score !== seen.score || health !== seen.health || g.over !== seen.over || g.won !== seen.won
+    if (!seen || g.score !== seen.score || health !== seen.health || g.plane.maxHealth !== seen.maxHealth
+      || g.over !== seen.over || g.won !== seen.won || g.cleared !== seen.cleared
       || seconds !== seen.seconds || g.level !== seen.level || g.stage !== seen.stage || stageSeconds !== seen.stageSeconds
       || bossHp !== seen.boss.hp || bossKind !== seen.boss.kind || spread !== seen.powers.spread || rapid !== seen.powers.rapid || shield !== seen.powers.shield) {
       last.current = {
         score: g.score,
         health,
+        maxHealth: g.plane.maxHealth,
         over: g.over,
         won: g.won,
+        cleared: g.cleared,
         seconds,
         level: g.level,
         stage: g.stage,

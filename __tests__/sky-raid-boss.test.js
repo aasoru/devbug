@@ -275,7 +275,7 @@ describe('Sky Raid bosses', () => {
     expect(touchingBoss(game.boss, { x: game.boss.x + game.boss.rx + 0.3, y: game.boss.y }, RULES.shotRadius)).toBe(false);
   });
 
-  it('down, it scores, blows up, leaves a power-up, and the next level starts', () => {
+  it('down, it scores, blows up, leaves a power-up, and its level is cleared', () => {
     const game = settled(2);
     const score = game.score;
     const { x, y } = game.boss;
@@ -287,8 +287,7 @@ describe('Sky Raid bosses', () => {
     expect(game.events).toContainEqual({ type: 'blast', kind: 'boss' });
     expect(game.blasts.some((b) => b.kind === 'boss')).toBe(true);
     expect(game.pickups).toHaveLength(1);
-    expect(game.level).toBe(3);
-    expect(game.stage).toBe('wave');
+    expect(game).toMatchObject({ level: 2, stage: 'cleared' });
   });
 
   it('flying into it does damage, and the boss is none the worse', () => {

@@ -6,8 +6,6 @@
 //   shield — takes the next hit instead of health, whatever its damage, then goes
 //   repair — gives back some health (at full health, points instead)
 
-import { MAX_HEALTH } from './damage';
-
 export const POWER_UPS = {
   spread: { weight: 3, lasts: 10 },
   rapid: { weight: 3, lasts: 10 },
@@ -48,7 +46,7 @@ export function collect(game, kind) {
   const { lasts } = POWER_UPS[kind];
   if (lasts) game.power[kind] = lasts;
   else if (kind === 'shield') game.power.shield = true;
-  else if (game.health < MAX_HEALTH) game.health = Math.min(MAX_HEALTH, game.health + REPAIR);
+  else if (game.health < game.plane.maxHealth) game.health = Math.min(game.plane.maxHealth, game.health + REPAIR);
   else game.score += REPAIR_AT_FULL_POINTS;
   game.events.push({ type: 'power', kind });
 }

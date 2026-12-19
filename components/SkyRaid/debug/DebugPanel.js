@@ -5,7 +5,9 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { BOSS_ORDER } from '../bossDesigns';
+import { LEVEL_COUNT } from '../levels';
 import { collect, POWER_UPS } from '../powerUps';
+import { bank, newProgress } from '../progress';
 import { bossNow, nextWaveNow, setHealth, skipLevel, SPEEDS } from './cheats';
 
 const SPEED_OPTIONS = SPEEDS.map((speed) => ({ value: String(speed), label: `${speed}×` }));
@@ -26,7 +28,8 @@ const focusFirstControl = (el) => el?.querySelector('button, select, input')?.fo
 // Resume. English only: it's a tool for whoever builds the game, not part of it. Like the
 // settings it's a dialog: focus moves in, Esc (the game's key) or Back closes it and focus goes
 // back to the Debug button. Dark like the game's other panels; real controls with labels.
-export function DebugPanel({ cheats, onChange, game, onClose }) {
+// changeProgress: useProgress's, for the player's saved progress (credits, levels, upgrades).
+export function DebugPanel({ cheats, onChange, game, changeProgress, onClose }) {
   const act = (action) => () => action(game.current);
 
   return (
@@ -78,6 +81,14 @@ export function DebugPanel({ cheats, onChange, game, onClose }) {
           {[10, 50, 100].map((health) => (
             <Small key={health} onClick={act((g) => setHealth(g, health))}>Health {health}</Small>
           ))}
+        </Row>
+      </Section>
+
+      <Section title="Progress (saved)">
+        <Row>
+          <Small onClick={() => changeProgress((p) => bank(p, 1000))}>+1000 credits</Small>
+          <Small onClick={() => changeProgress((p) => bank(p, 0, LEVEL_COUNT))}>All levels</Small>
+          <Small onClick={() => changeProgress(newProgress)}>Start over</Small>
         </Row>
       </Section>
 
