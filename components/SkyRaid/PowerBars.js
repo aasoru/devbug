@@ -6,7 +6,7 @@ import { POWER_UP_COLORS } from './models/powerUpModels';
 // bubble around the health bar (HealthBar). The bars get a new width once a second and slide to
 // it linearly over that second, so they empty smoothly without the page redrawing every frame;
 // with reduced motion they just step.
-// powers: { triple, rapid }, whole seconds left.
+// powers: { spread, rapid }, whole seconds left.
 function Bar({ t, kind, seconds }) {
   const { lasts } = POWER_UPS[kind];
   return (
@@ -31,10 +31,10 @@ function Bar({ t, kind, seconds }) {
 }
 
 export function PowerBars({ t, powers }) {
-  if (!powers.triple && !powers.rapid) return null;
+  if (!powers.spread && !powers.rapid) return null;
   return (
     <ul data-testid="sky-raid-powers" className="pointer-events-none absolute bottom-3 left-3 flex flex-col gap-2 text-xs font-semibold text-white text-shadow-sm text-shadow-black">
-      {powers.triple > 0 && <Bar t={t} kind="triple" seconds={powers.triple} />}
+      {powers.spread > 0 && <Bar t={t} kind="spread" seconds={powers.spread} />}
       {powers.rapid > 0 && <Bar t={t} kind="rapid" seconds={powers.rapid} />}
     </ul>
   );

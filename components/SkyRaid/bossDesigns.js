@@ -8,7 +8,8 @@
 //   fortress — its core is shielded until its four turrets are down, each one firing at the player
 //   behemoth — huge, the most life: bursts of shots at the player, missiles and a beam, all at once
 // Sizes are its hitbox, an ellipse rx × ry (the model is drawn about that size, models/bossModels.js).
-// `first` staggers the guns so they don't all fire the moment it stops.
+// `first` staggers the guns so they don't all fire the moment it stops. Life counts shots, and the
+// plane fires two at a time (engine.js): 48 is 24 volleys.
 
 export const BOSS_ORDER = ['gunship', 'laser', 'carrier', 'fortress', 'behemoth'];
 
@@ -23,7 +24,7 @@ export const BOSS_DESIGNS = {
     rx: 1.45,
     ry: 0.85,
     rules: (lap) => ({
-      hp: life(24, lap), // about 7 s of steady fire on the first lap
+      hp: life(48, lap), // about 7 s of steady fire from both guns on the first lap
       sweep: more(0.45, lap, 0.1, 0.9),
       guns: [
         { type: 'fan', first: 1, every: sooner(3.2, lap, 1.8), shots: more(3, lap, 2, 9), spread: 1.1 },
@@ -35,7 +36,7 @@ export const BOSS_DESIGNS = {
     rx: 1.3,
     ry: 0.8,
     rules: (lap) => ({
-      hp: life(18, lap),
+      hp: life(36, lap),
       sweep: more(0.6, lap, 0.1, 1),
       guns: [
         // Its beam warns for over a second: time to get out of the way, even on later laps.
@@ -48,7 +49,7 @@ export const BOSS_DESIGNS = {
     rx: 1.7,
     ry: 0.95,
     rules: (lap) => ({
-      hp: life(45, lap),
+      hp: life(90, lap),
       sweep: more(0.3, lap, 0.05, 0.5),
       guns: [
         { type: 'spiral', first: 1.5, every: sooner(5, lap, 3.5), lasts: 1.6, rate: 0.15, turn: 0.35, arms: more(2, lap, 1, 4) },
@@ -68,8 +69,8 @@ export const BOSS_DESIGNS = {
       { dx: 0.7, dy: -0.45, r: 0.32 },
     ],
     rules: (lap) => ({
-      hp: life(20, lap),
-      turretHp: life(8, lap),
+      hp: life(40, lap),
+      turretHp: life(16, lap),
       sweep: more(0.25, lap, 0.05, 0.45),
       guns: [
         { type: 'turrets', first: 1, every: sooner(0.9, lap, 0.55) },
@@ -81,7 +82,7 @@ export const BOSS_DESIGNS = {
     rx: 2.4,
     ry: 1.15,
     rules: (lap) => ({
-      hp: life(70, lap),
+      hp: life(140, lap),
       sweep: more(0.22, lap, 0.04, 0.4),
       guns: [
         { type: 'aimed', first: 1, every: sooner(1.8, lap, 1.1), burst: more(3, lap, 1, 5), gap: 0.15 },

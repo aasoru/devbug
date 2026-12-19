@@ -126,7 +126,7 @@ export function Scene({ game, playing, level, keys, autoFire, sound, onChange })
     place(shots.current, g.shots);
     placeShots(enemyShots.current, g.enemyShots, 'shot');
     placeShots(missiles.current, g.enemyShots, 'missile');
-    const triple = Math.ceil(g.power.triple);
+    const spread = Math.ceil(g.power.spread);
     const rapid = Math.ceil(g.power.rapid);
     const { shield } = g.power;
     const health = Math.ceil(g.health);
@@ -137,7 +137,7 @@ export function Scene({ game, playing, level, keys, autoFire, sound, onChange })
     const seen = last.current;
     if (!seen || g.score !== seen.score || health !== seen.health || g.over !== seen.over
       || seconds !== seen.seconds || g.level !== seen.level || g.stage !== seen.stage || stageSeconds !== seen.stageSeconds
-      || bossHp !== seen.boss.hp || bossKind !== seen.boss.kind || triple !== seen.powers.triple || rapid !== seen.powers.rapid || shield !== seen.powers.shield) {
+      || bossHp !== seen.boss.hp || bossKind !== seen.boss.kind || spread !== seen.powers.spread || rapid !== seen.powers.rapid || shield !== seen.powers.shield) {
       last.current = {
         score: g.score,
         health,
@@ -147,7 +147,7 @@ export function Scene({ game, playing, level, keys, autoFire, sound, onChange })
         stage: g.stage,
         stageSeconds,
         boss: { hp: bossHp, max: g.boss?.maxHp ?? 0, kind: bossKind },
-        powers: { triple, rapid, shield },
+        powers: { spread, rapid, shield },
       };
       onChange(last.current);
     }

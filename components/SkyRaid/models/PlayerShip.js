@@ -5,8 +5,11 @@ import { useFrame } from '@react-three/fiber';
 import { AdditiveBlending, Color, ConeGeometry, ExtrudeGeometry, LatheGeometry, Shape, Vector2 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+import { RULES } from '../engine';
+
 // The player's fighter, built from three.js pieces in code (no model files): a turned fuselage,
-// a glass canopy, swept wings with tip lights, twin fins and two engines with a flickering jet.
+// a glass canopy, swept wings with tip lights and a gun each (where its shots come from: RULES.gunX),
+// twin fins and two engines with a flickering jet.
 // Nose up the field (+y), top toward the camera (+z). About 1.25 long and 1.3 across: a little
 // bigger than its hitbox (RULES.playerRadius), as is usual in the genre — near misses feel fair.
 
@@ -135,6 +138,12 @@ export function PlayerShip({ ref, calm, status }) {
         <mesh key={side} position={[side * 0.66, -0.26, 0.03]}>
           <sphereGeometry args={[0.035, 8, 6]} />
           <meshBasicMaterial color={color} />
+        </mesh>
+      ))}
+      {[-1, 1].map((side) => (
+        <mesh key={side} position={[side * RULES.gunX, 0.06, 0.03]}>
+          <cylinderGeometry args={[0.022, 0.03, 0.32, 8]} />
+          <meshStandardMaterial color={COLORS.engine} metalness={0.7} roughness={0.35} />
         </mesh>
       ))}
       {[-1, 1].map((side) => (

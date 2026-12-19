@@ -58,11 +58,13 @@ describe('Sky Raid power-ups', () => {
     expect(game.events).toContainEqual({ type: 'power', kind: 'shield' });
   });
 
-  it('triple fires three shots fanning out, for a while', () => {
-    const game = take(quietGame(), 'triple');
+  it('spread adds a shot from each gun, fanning out to its own side, for a while', () => {
+    const game = take(quietGame(), 'spread');
     stepGame(game, { fire: true }, 1 / 60);
-    expect(game.shots.map((s) => Math.sign(s.vx)).sort()).toEqual([-1, 0, 1]);
-    run(game, POWER_UPS.triple.lasts + 0.5);
+    expect(game.shots).toHaveLength(4);
+    const sides = game.shots.map((s) => [Math.sign(s.x - game.player.x), Math.sign(s.vx)]);
+    expect(sides).toEqual(expect.arrayContaining([[-1, 0], [1, 0], [-1, -1], [1, 1]])); // never across the plane
+    run(game, POWER_UPS.spread.lasts + 0.5);
     game.shots.length = 0;
     run(game, 0.3, { fire: true });
     expect(game.shots.every((s) => s.vx === 0)).toBe(true); // worn off

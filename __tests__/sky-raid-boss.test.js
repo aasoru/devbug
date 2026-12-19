@@ -81,7 +81,7 @@ describe('Sky Raid bosses', () => {
 
   it('the first boss is gentle: little life, small fans far apart', () => {
     const { hp, guns } = bossRules(1);
-    expect(hp).toBe(24);
+    expect(hp).toBe(48); // 24 volleys: the plane fires two shots at a time
     expect(guns.find((g) => g.type === 'fan')).toMatchObject({ shots: 3, every: 3.2 });
     expect(guns.find((g) => g.type === 'missiles')).toMatchObject({ every: 2.6 });
   });
@@ -264,7 +264,7 @@ describe('Sky Raid bosses', () => {
     expect(game.boss.maxHp).toBeGreaterThan(Math.max(...others));
   });
 
-  it('wears down hit by hit; a triple volley still makes one sound', () => {
+  it('wears down hit by hit; a volley of several shots still makes one sound', () => {
     const game = settled();
     const { hp } = game.boss;
     for (const dx of [-0.5, 0, 0.5]) shoot(game, game.boss.x + dx, game.boss.y);

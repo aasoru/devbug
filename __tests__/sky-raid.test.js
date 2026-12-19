@@ -86,8 +86,10 @@ describe('Sky Raid', () => {
   it('it fires while firing (auto fire or held), and its shots leave the field', () => {
     const game = quietGame();
     run(game, 0.6, { fire: true }); // short enough that none has left the field yet
-    expect(game.shots.length).toBeGreaterThanOrEqual(Math.floor(0.6 / RULES.shotEvery) + 1);
-    expect(game.shots.every((s) => s.x === 0)).toBe(true);
+    expect(game.shots.length).toBeGreaterThanOrEqual(2 * (Math.floor(0.6 / RULES.shotEvery) + 1));
+    // Two at a time, straight ahead, one from each gun either side of the plane.
+    expect(new Set(game.shots.map((s) => s.x))).toEqual(new Set([-RULES.gunX, RULES.gunX]));
+    expect(game.shots.every((s) => s.vx === 0)).toBe(true);
     run(game, 2); // not firing: the shots in the air fly off, no new ones
     expect(game.shots).toHaveLength(0);
   });
@@ -97,11 +99,11 @@ describe('Sky Raid', () => {
     run(game, 1);
     expect(game.shots).toHaveLength(0);
     stepGame(game, { fire: true }, 1 / 60);
-    expect(game.shots).toHaveLength(1);
-    run(game, RULES.shotEvery * 0.8, { fire: true }); // whole 1/60 s steps: well short of the next shot
-    expect(game.shots).toHaveLength(1);
-    run(game, RULES.shotEvery * 0.3, { fire: true });
+    expect(game.shots).toHaveLength(2); // a volley: one shot from each gun
+    run(game, RULES.shotEvery * 0.8, { fire: true }); // whole 1/60 s steps: well short of the next volley
     expect(game.shots).toHaveLength(2);
+    run(game, RULES.shotEvery * 0.3, { fire: true });
+    expect(game.shots).toHaveLength(4);
   });
 
   it('each step lists what happened in it, for the sound', () => {

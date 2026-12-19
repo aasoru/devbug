@@ -16,7 +16,7 @@ export const ENEMY_TYPES = {
   dart: { radius: 0.45, hp: 1, points: 100, speed: [2.6, 3.8], fireEvery: [2.2, 3.6], aimed: false, weight: 5 },
   weaver: { radius: 0.5, hp: 1, points: 150, speed: [1.8, 2.4], fireEvery: [1.6, 2.6], aimed: false, weight: 3 },
   diver: { radius: 0.42, hp: 1, points: 200, speed: [DIVE.speed, DIVE.speed], fireEvery: null, aimed: false, weight: 2 },
-  heavy: { radius: 0.8, hp: 4, points: 400, speed: [0.9, 1.2], fireEvery: [1.5, 2.3], aimed: true, weight: 1 },
+  heavy: { radius: 0.8, hp: 8, points: 400, speed: [0.9, 1.2], fireEvery: [1.5, 2.3], aimed: true, weight: 1 },
 };
 
 const WEAVE = { amplitude: 1.6, frequency: 1.8 }; // world units, rad/s

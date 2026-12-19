@@ -11,7 +11,7 @@ import { beamOn } from './bossWeapons';
 import { absorb, MAX_HEALTH, worst } from './damage';
 import { enemyFire, ENEMY_TYPES, HIT_FLASH, makeEnemy, moveEnemy, pickType } from './enemies';
 import { LEVEL_LENGTH, LULL, levelRules } from './levels';
-import { collect, maybeDrop, noPowers, PICKUP, SHIELD_GRACE, shotInterval, shotSpread, wearOff } from './powerUps';
+import { collect, maybeDrop, noPowers, PICKUP, SHIELD_GRACE, shotInterval, volley, wearOff } from './powerUps';
 
 export const FIELD = { width: 10, height: 14 }; // x: -5..5, y: -7 (bottom) .. 7 (top)
 const HALF_W = FIELD.width / 2;
@@ -31,6 +31,9 @@ export const RULES = {
   shotEvery: 0.28,
   shotSpeed: 16,
   shotRadius: 0.12,
+  // Its two guns, either side of its middle (the model draws them there): close enough that both
+  // shots meet a small enemy or a turret flown straight at.
+  gunX: 0.24,
   invulnerableFor: 2, // s after a hit
   blastFor: 0.6, // s an enemy's explosion lasts
   // s from the last hit to the end: the plane blows up and the game plays on for a moment, so the
@@ -147,13 +150,13 @@ function blowUp(game, { x, y }, kind) {
   game.events.push({ type: 'blast', kind });
 }
 
-// Firing, a volley (one shot, or three with triple) at the gun's pace. Not firing, the gun stays
+// Firing, a volley (two shots side by side, four with spread) at the gun's pace. Not firing, the gun stays
 // ready: pressing fire shoots at once.
 function fire(game, input, dt) {
   const { player, power } = game;
   game.nextShot -= dt;
   if (input.fire && game.nextShot <= 0) {
-    for (const vx of shotSpread(power)) game.shots.push({ x: player.x, y: player.y + RULES.playerRadius, vx });
+    for (const { side, vx } of volley(power)) game.shots.push({ x: player.x + side * RULES.gunX, y: player.y + RULES.playerRadius, vx });
     game.events.push({ type: 'shot' });
     game.nextShot += shotInterval(power, RULES.shotEvery);
   } else if (game.nextShot < 0) {
@@ -306,7 +309,7 @@ export function stepGame(game, input = {}, rawDt = 0) {
   }
 
   // Shots against the boss, once it's on the field: each takes a point of its life (or of a
-  // turret's), unless its shielded core turns it away. One sound a step at most (a triple volley
+  // turret's), unless its shielded core turns it away. One sound a step at most (a volley
   // can land three hits at once); a turret shot down blows up.
   const { boss } = game;
   if (boss && boss.y < HALF_H) {
@@ -339,7 +342,7 @@ export function stepGame(game, input = {}, rawDt = 0) {
   // Off the field, spent or shot down: gone.
   const margin = 1;
   const outside = (o) => o.y < -HALF_H - margin || o.y > HALF_H + 2 * margin || Math.abs(o.x) > HALF_W + margin;
-  prune(game.shots, (s) => !s.spent && !outside(s)); // triple's side shots leave by the sides
+  prune(game.shots, (s) => !s.spent && !outside(s)); // spread's side shots leave by the sides
   prune(game.enemyShots, (s) => !s.spent && !outside(s)); // so can aimed shots
   prune(game.pickups, (p) => !p.taken && !outside(p));
   prune(game.enemies, (e) => !e.down && !outside(e)); // and a diver that missed
