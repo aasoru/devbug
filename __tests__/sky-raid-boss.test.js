@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { BOSS, bossKind, bossLap, bossRules, makeBoss, touchingBoss } from '@/components/SkyRaid/boss';
 import { BOSS_DESIGNS, BOSS_ORDER } from '@/components/SkyRaid/bossDesigns';
-import { MISSILE_SPEED } from '@/components/SkyRaid/bossWeapons';
+import { fireGuns, MISSILE_SPEED } from '@/components/SkyRaid/bossWeapons';
 import { DAMAGE, MAX_HEALTH } from '@/components/SkyRaid/damage';
 import { bossArrives, createGame, FIELD, RULES, stepGame } from '@/components/SkyRaid/engine';
+import { KIT_PARTS } from '@/components/SkyRaid/models/kit';
 
 const run = (game, seconds) => {
   for (let i = 0; i < Math.round(seconds * 60); i++) stepGame(game, {}, 1 / 60);
@@ -141,9 +142,44 @@ describe('Sky Raid bosses', () => {
     const fired = game.enemyShots.filter((s) => s.kind === 'missile');
     expect(fired).toHaveLength(2); // both at once…
     for (const missile of fired) expect(missile).toMatchObject({ vx: 0, vy: -MISSILE_SPEED }); // …straight down
-    const [left, right] = fired.map((m) => m.x).sort((a, b) => a - b);
-    expect(left).toBeCloseTo(game.boss.x - missiles.gap, 6); // one under each wing
-    expect(right).toBeCloseTo(game.boss.x + missiles.gap, 6);
+    const launchers = BOSS_DESIGNS.gunship.mounts.filter((m) => m.part === missiles.from).map((m) => m.x);
+    const offsets = fired.map((m) => m.x - game.boss.x).sort((a, b) => a - b);
+    launchers.sort((a, b) => a - b).forEach((x, i) => expect(offsets[i]).toBeCloseTo(x, 6)); // one from each launcher
+  });
+
+  it('every gun fires from parts its boss has mounted, and every part comes from the kit', () => {
+    for (const kind of BOSS_ORDER) {
+      const { mounts, rules } = BOSS_DESIGNS[kind];
+      const parts = new Set(mounts.map((m) => m.part));
+      for (const part of parts) expect(KIT_PARTS, `${kind}: ${part}`).toContain(part);
+      for (const lap of [0, 1, 5]) for (const gun of rules(lap).guns) expect(parts.has(gun.from), `${kind}: ${gun.type} from ${gun.from}`).toBe(true);
+      for (const m of mounts) { // on the boss, within its hitbox's reach
+        expect(Math.abs(m.x), `${kind}: ${m.part}`).toBeLessThanOrEqual(BOSS_DESIGNS[kind].rx);
+        expect(Math.abs(m.y), `${kind}: ${m.part}`).toBeLessThanOrEqual(BOSS_DESIGNS[kind].ry);
+      }
+    }
+  });
+
+  it('every shot and beam starts on a mount of the part its gun names', () => {
+    for (const kind of BOSS_ORDER) {
+      const boss = makeBoss(1, FIELD.halfH, kind);
+      Object.assign(boss, { x: 1, y: 5 });
+      for (const gun of boss.guns) {
+        const game = { enemyShots: [], enemies: [], events: [], player: { x: -2, y: -5 }, random: Math.random };
+        const at = boss.mounts.filter((m) => m.part === gun.from);
+        boss.guns = [gun];
+        gun.in = 0;
+        for (let i = 0; i < 160; i++) fireGuns(boss, game, 0.05); // long enough for its mounts to take turns
+        const from = game.enemyShots.map((s) => [s.x - boss.x, s.y - boss.y]);
+        if (gun.type === 'beam') from.push(...gun.beams.map((b) => [b.x - boss.x, b.top - boss.y]));
+        if (gun.type !== 'launch') expect(from.length, `${kind}: ${gun.type}`).toBeGreaterThan(0);
+        for (const [x, y] of from) {
+          expect(at.some((m) => Math.hypot(m.x - x, m.y - y) < 1e-9), `${kind}: ${gun.type} at ${x}, ${y}`).toBe(true);
+        }
+        // Guns with several mounts use them all.
+        if (gun.type !== 'launch') expect(new Set(from.map(([x]) => x)).size, `${kind}: ${gun.type}`).toBe(new Set(at.map((m) => m.x)).size);
+      }
+    }
   });
 
   it('the laser warns first, harmless, then fires a beam that follows it and hurts what is under it', () => {

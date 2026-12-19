@@ -23,11 +23,13 @@ export function bossRules(level, kind = bossKind(level)) {
 }
 
 // The boss of `level` (of `kind`, if given), just above the top of a field `halfH` high. Its
-// life counts its turrets' too, so the HUD's bar empties as they go.
+// mounts are its design's (where its guns fire from); its turret mounts get a life of their own,
+// which its life counts too, so the HUD's bar empties as they go.
 export function makeBoss(level, halfH, kind = bossKind(level)) {
-  const { rx, ry, turrets = [] } = BOSS_DESIGNS[kind];
+  const { rx, ry, mounts } = BOSS_DESIGNS[kind];
+  const turrets = mounts.filter((mount) => mount.part === 'turret');
   const { points, hp, turretHp = 0, sweep, guns } = bossRules(level, kind);
-  const armed = guns.map(makeGun);
+  const armed = guns.map((gun) => makeGun(gun, mounts));
   const life = hp + turretHp * turrets.length;
   return {
     kind,
@@ -45,7 +47,8 @@ export function makeBoss(level, halfH, kind = bossKind(level)) {
     entering: true,
     age: 0, // s since it stopped at the top
     flash: 0,
-    turrets: turrets.map(({ dx, dy, r }) => ({ dx, dy, r, hp: turretHp, flash: 0, down: false })),
+    mounts,
+    turrets: turrets.map(({ x, y, r }) => ({ dx: x, dy: y, r, hp: turretHp, flash: 0, down: false })),
     guns: armed,
     beams: armed.flatMap((gun) => gun.beams ?? []),
   };

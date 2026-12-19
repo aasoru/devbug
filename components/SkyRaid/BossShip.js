@@ -5,14 +5,13 @@ import { AdditiveBlending, RingGeometry } from 'three';
 
 import { shielded } from './boss';
 import { BOSS_DESIGNS, BOSS_ORDER } from './bossDesigns';
-import { makeBossModels } from './models/bossModels';
+import { makeBossModels, TURRET_SIZE } from './models/bossModels';
 
 // How much a hit brightens the hull. Gentler than an enemy's (EnemyFleet): a boss is big and is
 // hit several times a second, so a strong flash would flicker. None with reduced motion.
 const FLASH = 1.8;
 const BANK = 0.06; // rad of roll per unit/s of its slide
-const TURRETS = BOSS_DESIGNS.fortress.turrets;
-const TURRET_SIZE = 0.36; // the radius the turret model is built for
+const TURRETS = BOSS_DESIGNS.fortress.mounts.filter((mount) => mount.part === 'turret'); // in boss.turrets' order
 const SHIELD = { color: '#60a5fa', opacity: 0.45, gap: 0.12 }; // the fortress's, around its hull
 
 // Two meshes (hull + glow) of one model; `material` gets the hull's material, to show hits.
@@ -68,8 +67,8 @@ export function BossShip({ ref }) {
           <Model model={models[kind]} material={(material) => { hulls.current[kind] = material; }} />
           {kind === 'fortress' && (
             <>
-              {TURRETS.map(({ dx, dy, r }, i) => (
-                <group key={i} ref={(group) => { turrets.current[i] = group; }} position={[dx, dy, 0]} scale={r / TURRET_SIZE}>
+              {TURRETS.map(({ x, y, r }, i) => (
+                <group key={i} ref={(group) => { turrets.current[i] = group; }} position={[x, y, 0]} scale={r / TURRET_SIZE}>
                   <Model model={models.turret} material={(material) => { turretHulls.current[i] = material; }} />
                 </group>
               ))}
