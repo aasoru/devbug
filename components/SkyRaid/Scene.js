@@ -9,6 +9,7 @@ import { Beams } from './Beams';
 import { BossShip } from './BossShip';
 import { EnemyFleet } from './EnemyFleet';
 import { Explosions } from './Explosions';
+import { Lighting } from './Lighting';
 import { Pickups } from './Pickups';
 import { RULES, stepGame } from './engine';
 import { shakeAt } from './shake';
@@ -159,8 +160,7 @@ export function Scene({ game, playing, level, keys, autoFire, sound, onChange })
 
   return (
     <>
-      <ambientLight intensity={0.7} />
-      <directionalLight position={[3, -4, 8]} intensity={1.6} />
+      <Lighting />
       <Backdrop playing={playing} calm={calm} level={level} />
       <PlayerShip ref={plane} calm={calm} status={status} />
       <EnemyFleet ref={fleet} />
