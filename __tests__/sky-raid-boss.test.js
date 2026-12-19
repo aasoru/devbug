@@ -45,6 +45,13 @@ const settled = (level = 1, kind) => {
   return game;
 };
 const shoot = (game, x, y) => game.shots.push({ x, y, vx: 0 });
+// Fires one shot straight up from well below the boss at x (as the player would) and steps until
+// it's gone: spent on the boss, or past it.
+const fireFromBelow = (game, x) => {
+  const shot = { x, y: game.boss.y - 4, vx: 0 };
+  game.shots.push(shot);
+  until(game, (g) => !g.shots.includes(shot), 2);
+};
 
 describe('Sky Raid bosses', () => {
   it('come in order, one per level, and round again tougher', () => {
@@ -188,30 +195,39 @@ describe('Sky Raid bosses', () => {
     expect(bays[1]).toBeCloseTo(1.1, 1);
   });
 
-  it('the fortress’s core turns shots away until its turrets are down; they blow up as they go', () => {
+  it('the fortress’s core turns shots away until its turrets are down, and every turret can be shot from below', () => {
     const game = settled(1, 'fortress');
     const { boss } = game;
     boss.guns.length = 0; // a quiet field
+    boss.sweep = 0; // and a still boss, so a shot's column stays on its target
     const { hp, turretHp } = bossRules(1, 'fortress');
     expect(boss.maxHp).toBe(hp + 4 * turretHp);
-    shoot(game, boss.x, boss.y + 0.4); // the core, away from any turret
-    stepGame(game, {}, 1 / 60);
+    fireFromBelow(game, boss.x); // the core, between the turrets
     expect(boss.hp).toBe(boss.maxHp);
     expect(game.events).toContainEqual({ type: 'deflected' });
     expect(game.shots).toHaveLength(0); // it's spent all the same
 
+    // Every turret can be shot from below, the wing ones too: shots fly over the hull to them.
     for (const turret of boss.turrets) {
-      for (let i = 0; i < turretHp; i++) {
-        shoot(game, boss.x + turret.dx, boss.y + turret.dy);
-        stepGame(game, {}, 1 / 60);
-      }
+      for (let i = 0; i < turretHp; i++) fireFromBelow(game, boss.x + turret.dx);
       expect(turret.hp).toBe(0);
-      expect(game.events).toContainEqual({ type: 'blast', kind: 'heavy' });
     }
     expect(boss.hp).toBe(hp);
-    shoot(game, boss.x, boss.y + 0.4);
-    stepGame(game, {}, 1 / 60);
+    fireFromBelow(game, boss.x);
     expect(boss.hp).toBe(hp - 1); // the core at last
+  });
+
+  it('a fortress turret going down blows up, and the core shows its hits', () => {
+    const game = settled(1, 'fortress');
+    const { boss } = game;
+    boss.guns.length = 0;
+    boss.turrets[0].hp = 1;
+    shoot(game, boss.x + boss.turrets[0].dx, boss.y + boss.turrets[0].dy);
+    stepGame(game, {}, 1 / 60);
+    expect(game.events).toContainEqual({ type: 'blast', kind: 'heavy' });
+    for (const turret of boss.turrets) turret.hp = 0;
+    shoot(game, boss.x, boss.y);
+    stepGame(game, {}, 1 / 60);
     expect(game.events).toContainEqual({ type: 'armor' });
   });
 

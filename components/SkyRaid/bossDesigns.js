@@ -59,8 +59,8 @@ export const BOSS_DESIGNS = {
   fortress: {
     rx: 1.9,
     ry: 0.9,
-    // Its turrets, from its middle: two on the wings, two by its nose. Inside its hitbox, so a
-    // shot finds a turret before the core.
+    // Its turrets, from its middle: two on the wings, two by its nose. Inside its hitbox: a shot
+    // headed for one flies over the hull to it (boss.js, shootBoss).
     turrets: [
       { dx: -1.4, dy: 0.1, r: 0.36 },
       { dx: 1.4, dy: 0.1, r: 0.36 },

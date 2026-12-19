@@ -80,8 +80,15 @@ export function bossFire(boss, game, dt) {
   if (!boss.entering) fireGuns(boss, game, dt);
 }
 
+// Whether a standing turret lies straight ahead of a shot (radius r) coming up from below.
+// Turrets stand up from the hull, so such a shot flies over the hull to its turret: the shield
+// mustn't stop it on the way (the hull's edge is lower down than most turrets).
+const turretAhead = (boss, shot, r) =>
+  boss.turrets.some((turret) => turret.hp > 0 && Math.abs(shot.x - boss.x - turret.dx) < turret.r + r && shot.y < boss.y + turret.dy);
+
 // One of the player's shots (radius r) against the boss: a turret it touches loses a point of
-// life, else the core does, unless it's shielded. Returns 'hit', 'deflected' or null (a miss).
+// life, else the core does, unless it's shielded. Returns 'hit', 'deflected' or null (a miss, or
+// a shot still on its way to a turret).
 export function shootBoss(boss, shot, r) {
   for (const turret of boss.turrets) {
     if (turret.hp > 0 && (shot.x - boss.x - turret.dx) ** 2 + (shot.y - boss.y - turret.dy) ** 2 < (turret.r + r) ** 2) {
@@ -92,7 +99,7 @@ export function shootBoss(boss, shot, r) {
     }
   }
   if (!touchingBoss(boss, shot, r)) return null;
-  if (shielded(boss)) return 'deflected';
+  if (shielded(boss)) return turretAhead(boss, shot, r) ? null : 'deflected';
   boss.hp -= 1;
   boss.flash = BOSS_FLASH;
   return 'hit';
