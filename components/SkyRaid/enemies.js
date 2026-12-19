@@ -1,5 +1,6 @@
 // Sky Raid's enemy types, without React or 3D: what each one is like (size, toughness, points,
-// how it fires) and how it moves. The engine spawns them and resolves hits; the scene draws them.
+// how it fires) and how it moves. The levels' waves bring them in (waves.js), the engine resolves
+// hits and the scene draws them.
 // Each type plays differently on purpose, so a wave is something to read, not only to dodge:
 //   dart   — fast and straight, rarely fires: the bread and butter
 //   weaver — swings from side to side: hard to line up
@@ -13,10 +14,10 @@
 const DIVE = { speed: 6.5, turn: 1.8, chase: 3 };
 
 export const ENEMY_TYPES = {
-  dart: { radius: 0.45, hp: 1, points: 100, speed: [2.6, 3.8], fireEvery: [2.2, 3.6], aimed: false, weight: 5 },
-  weaver: { radius: 0.5, hp: 1, points: 150, speed: [1.8, 2.4], fireEvery: [1.6, 2.6], aimed: false, weight: 3 },
-  diver: { radius: 0.42, hp: 1, points: 200, speed: [DIVE.speed, DIVE.speed], fireEvery: null, aimed: false, weight: 2 },
-  heavy: { radius: 0.8, hp: 8, points: 400, speed: [0.9, 1.2], fireEvery: [1.5, 2.3], aimed: true, weight: 1 },
+  dart: { radius: 0.45, hp: 1, points: 100, speed: [2.6, 3.8], fireEvery: [2.2, 3.6], aimed: false },
+  weaver: { radius: 0.5, hp: 1, points: 150, speed: [1.8, 2.4], fireEvery: [1.6, 2.6], aimed: false },
+  diver: { radius: 0.42, hp: 1, points: 200, speed: [DIVE.speed, DIVE.speed], fireEvery: null, aimed: false },
+  heavy: { radius: 0.8, hp: 8, points: 400, speed: [0.9, 1.2], fireEvery: [1.5, 2.3], aimed: true },
 };
 
 const WEAVE = { amplitude: 1.6, frequency: 1.8 }; // world units, rad/s
@@ -25,36 +26,24 @@ export const HIT_FLASH = 0.12; // s a tough enemy shows it was hit without going
 
 const between = (random, [min, max]) => min + random() * (max - min);
 
-// One of `types` (the ones the level sends, levels.js), each as often as its weight.
-export function pickType(types, random) {
-  let total = 0;
-  for (const type of types) total += ENEMY_TYPES[type].weight;
-  let roll = random() * total;
-  for (const type of types) {
-    roll -= ENEMY_TYPES[type].weight;
-    if (roll < 0) return type;
-  }
-  return types[0]; // only reached if random() returned exactly 1
-}
+// The speed a wave flies a `type` at: the middle of its range, the same for every ship in it, so
+// a formation keeps its shape on the way down.
+export const cruise = (type) => (ENEMY_TYPES[type].speed[0] + ENEMY_TYPES[type].speed[1]) / 2;
 
-// A new enemy of `type` just above the top of a field `halfW` × `halfH`, somewhere across it.
-// A weaver's centre line keeps its whole swing on the field.
-export function makeEnemy(type, random, halfW, halfH) {
-  const { radius } = ENEMY_TYPES[type];
-  const margin = radius + (type === 'weaver' ? WEAVE.amplitude : 0);
-  const x = -halfW + margin + random() * 2 * (halfW - margin);
-  return enemyAt(type, random, x, halfH + radius);
-}
+// How far from the side of the field a `type`'s centre line must stay for all of it to fly on the
+// field: its size, and a weaver's swing.
+export const sideMargin = (type) => ENEMY_TYPES[type].radius + (type === 'weaver' ? WEAVE.amplitude : 0);
 
-// A new enemy of `type` at x, y: where the waves bring them in, or out of a boss's bays.
-export function enemyAt(type, random, x, y) {
-  const { hp, speed, fireEvery } = ENEMY_TYPES[type];
+// A new enemy of `type` at x, y: where a wave brings it in, or out of a boss's bays. Flying down
+// at `speed` if given (a wave's), else at any speed in its type's range.
+export function enemyAt(type, random, x, y, speed = between(random, ENEMY_TYPES[type].speed)) {
+  const { hp, fireEvery } = ENEMY_TYPES[type];
   return {
     type,
     x,
     y,
     vx: 0,
-    vy: -between(random, speed),
+    vy: -speed,
     centre: x, // a weaver swings around it
     age: 0,
     hp,

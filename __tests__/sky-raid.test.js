@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { blastLife, createGame, FIELD, makeRandom, RULES, stepGame } from '@/components/SkyRaid/engine';
 import { DAMAGE, MAX_HEALTH } from '@/components/SkyRaid/damage';
-import { ENEMY_TYPES, makeEnemy } from '@/components/SkyRaid/enemies';
+import { enemyAt, ENEMY_TYPES } from '@/components/SkyRaid/enemies';
+
+// A wave that never comes: no enemies, and (the level never over) no boss.
+const NEVER = [{ at: Infinity, type: 'dart', x: 0, speed: 0 }];
 
 // Runs the game for `seconds` at 60 steps a second with the same input.
 const run = (game, seconds, input = {}) => {
@@ -9,9 +12,9 @@ const run = (game, seconds, input = {}) => {
   return game;
 };
 // A game with nothing coming: no spawns, so a test only sees what it sets up.
-const quietGame = () => Object.assign(createGame(1), { nextSpawn: Infinity });
+const quietGame = () => Object.assign(createGame(1), { waves: NEVER });
 // A dart standing still at x, y (it may fire if fireIn is given).
-const dart = (x, y, fireIn = Infinity) => ({ ...makeEnemy('dart', () => 0.5, FIELD.width / 2, FIELD.height / 2), x, y, vy: 0, fireIn });
+const dart = (x, y, fireIn = Infinity) => ({ ...enemyAt('dart', () => 0.5, 0, FIELD.height / 2), x, y, vy: 0, fireIn });
 
 describe('Sky Raid', () => {
   it('the same seed plays the same game', () => {
@@ -115,7 +118,7 @@ describe('Sky Raid', () => {
     expect(game.events).toEqual([]); // only the last step's
 
     const heavy = quietGame();
-    heavy.enemies.push({ ...makeEnemy('heavy', () => 0.5, FIELD.width / 2, FIELD.height / 2), y: 2, vy: 0, fireIn: Infinity });
+    heavy.enemies.push({ ...enemyAt('heavy', () => 0.5, 0, FIELD.height / 2), y: 2, vy: 0, fireIn: Infinity });
     heavy.shots.push({ x: 0, y: 1.6, vx: 0 });
     stepGame(heavy, {}, 1 / 60);
     expect(types(heavy)).toEqual(['armor']);
@@ -189,7 +192,7 @@ describe('Sky Raid', () => {
   it('a heavy fires missiles; a dart, plain shots', () => {
     const game = quietGame();
     game.nextShot = Infinity;
-    game.enemies.push(dart(3, 5, 0.1), { ...makeEnemy('heavy', () => 0.5, FIELD.width / 2, FIELD.height / 2), x: -3, y: 5, vy: 0, fireIn: 0.1 });
+    game.enemies.push(dart(3, 5, 0.1), { ...enemyAt('heavy', () => 0.5, 0, FIELD.height / 2), x: -3, y: 5, vy: 0, fireIn: 0.1 });
     run(game, 0.3);
     expect(game.enemyShots.map((s) => s.kind).sort()).toEqual(['missile', 'shot']);
   });

@@ -3,19 +3,16 @@
 // reaches the published site. The engine reads the settings it needs from game.cheats.
 
 import { MAX_HEALTH } from '../damage';
-import { ENEMY_TYPES } from '../enemies';
-import { bossArrives, startLevel } from '../engine';
+import { bossArrives, nextLevel } from '../engine';
+import { LULL } from '../levels';
 
 export const DEBUG_KEY = 'sky-raid:debug';
 export const SPEEDS = [0.25, 0.5, 1, 2]; // times the normal game speed
-export const SPAWN_RATES = [0, 0.25, 0.5, 1, 2, 4]; // times as often as the level sends (0: none)
-const TYPES = Object.keys(ENEMY_TYPES);
 
 export const defaultCheats = () => ({
   invulnerable: false, // hits still land (and look and sound like it), but take no health
   speed: 1,
-  spawnRate: 1,
-  types: [], // the kinds of enemy to send; none picked: the level's own
+  waves: true, // the levels' waves come; off, none do (the level still moves on to its boss)
   hitboxes: false, // draw the real hit areas over the models
   stats: true, // FPS, how many of everything, the game's state
   seed: null, // a whole number: every game plays the same; null: a new one each time
@@ -32,10 +29,8 @@ export function readCheats(stored) {
     return cheats;
   }
   if (!saved || typeof saved !== 'object') return cheats;
-  for (const key of ['invulnerable', 'hitboxes', 'stats']) if (typeof saved[key] === 'boolean') cheats[key] = saved[key];
+  for (const key of ['invulnerable', 'waves', 'hitboxes', 'stats']) if (typeof saved[key] === 'boolean') cheats[key] = saved[key];
   if (SPEEDS.includes(saved.speed)) cheats.speed = saved.speed;
-  if (SPAWN_RATES.includes(saved.spawnRate)) cheats.spawnRate = saved.spawnRate;
-  if (Array.isArray(saved.types)) cheats.types = TYPES.filter((type) => saved.types.includes(type));
   if (Number.isSafeInteger(saved.seed) && saved.seed >= 0) cheats.seed = saved.seed;
   return cheats;
 }
@@ -46,8 +41,15 @@ export function bossNow(game, kind) {
   if (kind || game.stage === 'wave') bossArrives(game, kind);
 }
 
-// On to the next level, boss or no boss.
-export const skipLevel = (game) => startLevel(game, game.level + 1);
+// On to the next level, boss or no boss (after the last one: the game is won).
+export const skipLevel = (game) => nextLevel(game);
+
+// The level's next wave comes in now, rather than when it's due: its clock jumps ahead to it, so
+// the waves after it keep their timing. Nothing once all have come (or with the boss on).
+export function nextWaveNow(game) {
+  const next = game.waves[game.nextWave];
+  if (game.stage === 'wave' && next) game.stageTime = Math.max(game.stageTime, LULL + next.at);
+}
 
 // Sets the plane's health, between 1 and full (0 would be a crash, not a setting).
 export function setHealth(game, health) {
@@ -60,6 +62,7 @@ export function snapshot(game) {
     level: game.level,
     stage: game.stage,
     stageTime: game.stageTime,
+    sent: `${game.nextWave}/${game.waves.length}`, // of the level's ships
     boss: game.boss ? `${game.boss.kind} ${game.boss.hp}/${game.boss.maxHp}` : '—',
     health: game.health,
     shield: game.power.shield,

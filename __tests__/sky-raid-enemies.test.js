@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { createGame, FIELD, makeRandom, RULES, stepGame } from '@/components/SkyRaid/engine';
-import { enemyFire, ENEMY_SHOT_SPEED, ENEMY_TYPES, makeEnemy, moveEnemy, pickType } from '@/components/SkyRaid/enemies';
+import { cruise, enemyAt, enemyFire, ENEMY_SHOT_SPEED, ENEMY_TYPES, moveEnemy, sideMargin } from '@/components/SkyRaid/enemies';
+
+// A wave that never comes: no enemies, and (the level never over) no boss.
+const NEVER = [{ at: Infinity, type: 'dart', x: 0, speed: 0 }];
 
 const HALF_W = FIELD.width / 2;
 const HALF_H = FIELD.height / 2;
@@ -10,38 +13,28 @@ const move = (enemy, player, seconds) => {
   return enemy;
 };
 const player = { x: 0, y: RULES.playerY };
+// A new enemy of `type` just above the field at x, as a wave brings it in.
+const spawn = (type, random, x = 0) => enemyAt(type, random, x, HALF_H + ENEMY_TYPES[type].radius);
 
 describe('Sky Raid enemies', () => {
-  it('picks among the types it is given, each as often as its weight', () => {
-    const random = makeRandom(5);
-    const picks = Array.from({ length: 2000 }, () => pickType(['dart', 'heavy'], random));
-    expect(new Set(picks)).toEqual(new Set(['dart', 'heavy']));
-    const darts = picks.filter((t) => t === 'dart').length;
-    const share = ENEMY_TYPES.dart.weight / (ENEMY_TYPES.dart.weight + ENEMY_TYPES.heavy.weight);
-    expect(darts / picks.length).toBeCloseTo(share, 1);
-    expect(pickType(['weaver'], random)).toBe('weaver');
-  });
-
-  it('a new enemy starts just above the field, inside it from side to side', () => {
+  it('a new enemy flies down at the speed it is given (a wave’s), else at one in its type’s range', () => {
     for (const type of Object.keys(ENEMY_TYPES)) {
-      for (const r of [0, 0.999]) {
-        const enemy = makeEnemy(type, fixed(r), HALF_W, HALF_H);
-        expect(enemy.y).toBeGreaterThan(HALF_H);
-        expect(Math.abs(enemy.x) + ENEMY_TYPES[type].radius).toBeLessThanOrEqual(HALF_W);
-        expect(enemy.vy).toBeLessThan(0);
-        expect(enemy.hp).toBe(ENEMY_TYPES[type].hp);
-      }
+      const [min, max] = ENEMY_TYPES[type].speed;
+      expect(enemyAt(type, fixed(0.5), 1, 8, 2.5)).toMatchObject({ type, x: 1, y: 8, vy: -2.5, hp: ENEMY_TYPES[type].hp });
+      expect(enemyAt(type, fixed(0), 0, 8).vy).toBe(-min);
+      expect(enemyAt(type, fixed(0.999), 0, 8).vy).toBeCloseTo(-(min + 0.999 * (max - min)), 9);
+      expect(cruise(type)).toBe((min + max) / 2); // a wave's: the middle of the range
     }
   });
 
   it('a dart flies straight down', () => {
-    const enemy = move(makeEnemy('dart', fixed(0.5), HALF_W, HALF_H), player, 1);
+    const enemy = move(spawn('dart', fixed(0.5)), player, 1);
     expect(enemy.x).toBeCloseTo(0, 6);
     expect(enemy.y).toBeLessThan(HALF_H);
   });
 
   it('a weaver swings from side to side, its whole swing on the field', () => {
-    const enemy = makeEnemy('weaver', fixed(0.999), HALF_W, HALF_H); // as far right as it starts
+    const enemy = spawn('weaver', fixed(0.5), HALF_W - sideMargin('weaver')); // as far right as a wave may bring one
     let left = Infinity;
     let right = -Infinity;
     for (let i = 0; i < 4 * 60; i++) {
@@ -54,7 +47,7 @@ describe('Sky Raid enemies', () => {
   });
 
   it('a diver chases the player from the moment it shows up: slower than the plane, turning only so fast', () => {
-    const enemy = makeEnemy('diver', fixed(0.5), HALF_W, HALF_H);
+    const enemy = spawn('diver', fixed(0.5));
     const target = { x: 3, y: RULES.playerY };
     moveEnemy(enemy, target, 1 / 60);
     expect(enemy.diving).toBe(true); // at once, still at the top
@@ -75,7 +68,7 @@ describe('Sky Raid enemies', () => {
   });
 
   it('a diver gives up the chase after a while and flies on straight', () => {
-    const enemy = makeEnemy('diver', fixed(0.5), HALF_W, HALF_H);
+    const enemy = spawn('diver', fixed(0.5));
     const near = { x: 0, y: RULES.playerY };
     while (!enemy.diving) moveEnemy(enemy, near, 1 / 60);
     move(enemy, near, 3.1);
@@ -87,31 +80,31 @@ describe('Sky Raid enemies', () => {
 
   it('most enemies fire straight down; a heavy aims at the player; a diver never fires', () => {
     const random = makeRandom(1);
-    const dart = { ...makeEnemy('dart', random, HALF_W, HALF_H), x: -2, y: 3, fireIn: 0.01 };
+    const dart = { ...spawn('dart', random), x: -2, y: 3, fireIn: 0.01 };
     const shot = enemyFire(dart, { x: 4, y: RULES.playerY }, 1 / 60, random, HALF_H);
     expect(shot).toMatchObject({ vx: 0, vy: -ENEMY_SHOT_SPEED });
     expect(dart.fireIn).toBeGreaterThan(0); // and waits for the next one
 
-    const heavy = { ...makeEnemy('heavy', random, HALF_W, HALF_H), x: -2, y: 3, fireIn: 0.01 };
+    const heavy = { ...spawn('heavy', random), x: -2, y: 3, fireIn: 0.01 };
     const aimed = enemyFire(heavy, { x: 4, y: RULES.playerY }, 1 / 60, random, HALF_H);
     expect(aimed.vx).toBeGreaterThan(0);
     expect(Math.hypot(aimed.vx, aimed.vy)).toBeCloseTo(ENEMY_SHOT_SPEED, 6);
     // On its line: the shot's direction points at the player.
     expect(aimed.vy / aimed.vx).toBeCloseTo((RULES.playerY - aimed.y) / (4 - aimed.x), 6);
 
-    const diver = { ...makeEnemy('diver', random, HALF_W, HALF_H), y: 3 };
+    const diver = { ...spawn('diver', random), y: 3 };
     expect(enemyFire(diver, player, 10, random, HALF_H)).toBeNull();
   });
 
   it('nobody fires before coming onto the field', () => {
     const random = makeRandom(2);
-    const dart = { ...makeEnemy('dart', random, HALF_W, HALF_H), fireIn: 0 };
+    const dart = { ...spawn('dart', random), fireIn: 0 };
     expect(enemyFire(dart, player, 1 / 60, random, HALF_H)).toBeNull();
   });
 
   it('a heavy takes several hits, flashing at each, and scores its points when it goes down', () => {
-    const game = Object.assign(createGame(1), { nextSpawn: Infinity, nextShot: Infinity });
-    const heavy = { ...makeEnemy('heavy', fixed(0.5), HALF_W, HALF_H), y: 3, vy: 0, fireIn: Infinity };
+    const game = Object.assign(createGame(1), { waves: NEVER, nextShot: Infinity });
+    const heavy = { ...spawn('heavy', fixed(0.5)), y: 3, vy: 0, fireIn: Infinity };
     game.enemies.push(heavy);
     game.shots.push({ x: 0, y: 2, vx: 0 });
     stepGame(game, {}, 1 / 60);
@@ -125,9 +118,9 @@ describe('Sky Raid enemies', () => {
   });
 
   it('aimed shots and divers that leave by the sides are dropped', () => {
-    const game = Object.assign(createGame(1), { nextSpawn: Infinity, nextShot: Infinity });
+    const game = Object.assign(createGame(1), { waves: NEVER, nextShot: Infinity });
     game.enemyShots.push({ x: HALF_W - 0.1, y: 0, vx: ENEMY_SHOT_SPEED, vy: 0, kind: 'shot' });
-    game.enemies.push({ ...makeEnemy('diver', fixed(0.5), HALF_W, HALF_H), x: -HALF_W, y: 0, vx: -7, vy: 0, diving: true });
+    game.enemies.push({ ...spawn('diver', fixed(0.5)), x: -HALF_W, y: 0, vx: -7, vy: 0, diving: true });
     for (let i = 0; i < 60; i++) stepGame(game, {}, 1 / 60);
     expect(game.enemyShots).toHaveLength(0);
     expect(game.enemies).toHaveLength(0);

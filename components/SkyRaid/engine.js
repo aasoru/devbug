@@ -1,6 +1,8 @@
 // Sky Raid's rules, without React or 3D: a playfield in world units, the player's plane, its
 // shots, the enemies (their types live in enemies.js) and theirs, power-ups (powerUps.js) and the
-// level, which sets the waves (levels.js) and ends with a boss (boss.js). stepGame advances it by dt seconds; the scene only draws it.
+// level, whose script sends the waves (levels.js, waves.js) and which ends with a boss (boss.js);
+// beating the last level's boss wins the game. stepGame advances it by dt seconds; the scene only
+// draws it.
 // The game is mutated in place (it steps 60 times a second; new objects every frame would only
 // feed the garbage collector), and randomness comes from a seeded generator, so a game can be
 // replayed exactly in tests.
@@ -9,8 +11,8 @@
 import { bossFire, makeBoss, moveBoss, shootBoss, touchingBoss, turretsDown } from './boss';
 import { beamOn } from './bossWeapons';
 import { absorb, MAX_HEALTH, worst } from './damage';
-import { enemyFire, ENEMY_TYPES, HIT_FLASH, makeEnemy, moveEnemy, pickType } from './enemies';
-import { LEVEL_LENGTH, LULL, levelRules } from './levels';
+import { enemyAt, enemyFire, ENEMY_TYPES, HIT_FLASH, moveEnemy } from './enemies';
+import { LEVEL_COUNT, levelWaves, LULL } from './levels';
 import { collect, maybeDrop, noPowers, PICKUP, SHIELD_GRACE, shotInterval, volley, wearOff } from './powerUps';
 
 export const FIELD = { width: 10, height: 14 }; // x: -5..5, y: -7 (bottom) .. 7 (top)
@@ -39,6 +41,8 @@ export const RULES = {
   // s from the last hit to the end: the plane blows up and the game plays on for a moment, so the
   // end is seen, not cut short by the game over panel.
   wreckFor: 1.2,
+  // s from beating the last boss to the end: its blast and the victory banner are seen first.
+  victoryFor: 3,
   maxStep: 1 / 30, // longer steps (a slow frame, a background tab) are cut, so nothing tunnels
 };
 
@@ -55,7 +59,7 @@ export function makeRandom(seed) {
 }
 
 // level: the level to start at (the start screen lets the player pick one). cheats: debug
-// settings, in development only (debug/cheats.js): who comes and how often, invulnerability, game
+// settings, in development only (debug/cheats.js): whether the waves come, invulnerability, game
 // speed. A real game has none.
 export function createGame(seed = Date.now(), { level = 1, cheats = null } = {}) {
   return {
@@ -65,10 +69,14 @@ export function createGame(seed = Date.now(), { level = 1, cheats = null } = {})
     time: 0,
     startLevel: level,
     level,
-    stage: 'wave', // 'wave' (enemies coming), then 'boss' (the level's boss is on)
+    stage: 'wave', // 'wave' (enemies coming), then 'boss' (the level's boss is on); 'won' at the end
     stageTime: 0, // s into the stage
+    waves: levelWaves(level), // every ship the level sends, in order: { at, type, x, speed }
+    nextWave: 0, // the first of them still to come
     boss: null, // see makeBoss in boss.js
     over: false,
+    won: false, // the last level's boss is down
+    ending: 0, // s left before a won game ends
     score: 0,
     health: MAX_HEALTH, // see damage.js
     invulnerable: 0,
@@ -76,15 +84,14 @@ export function createGame(seed = Date.now(), { level = 1, cheats = null } = {})
     player: { x: 0, y: RULES.playerY, vx: 0, vy: 0 },
     shots: [], // the player's: { x, y, vx }
     enemyShots: [], // { x, y, vx, vy, kind: 'shot' | 'missile' } (see damage.js)
-    enemies: [], // see makeEnemy in enemies.js
+    enemies: [], // see enemyAt in enemies.js
     blasts: [], // explosions: { x, y, kind (an enemy type or 'player'), age }
     pickups: [], // power-ups falling down the field: { x, y, kind, age }
     power: noPowers(), // what the plane has now
     // What happened in the last step: { type: 'shot' | 'armor' | 'deflected' | 'hit' | 'shieldDown' | 'power' | 'blast' | 'level'
-    //   | 'boss' | 'charge' | 'laser', kind?, level? } (charge, laser: a boss's beam warning, then firing)
+    //   | 'boss' | 'charge' | 'laser' | 'won', kind?, level? } (charge, laser: a boss's beam warning, then firing)
     events: [],
     nextShot: 0,
-    nextSpawn: 0.6,
   };
 }
 
@@ -173,14 +180,20 @@ export function bossArrives(game, kind) {
 }
 
 // The boss goes down: its points, a big explosion (and two on its wings), a power-up for sure,
-// and the next level, which starts with a lull.
+// and the next level, which starts with a lull (or, after the last one, the game is won).
 function bossDown(game) {
   const { boss } = game;
   game.score += boss.points;
   blowUp(game, boss, 'boss');
   for (const side of [-1, 1]) game.blasts.push({ x: boss.x + side * boss.rx * 0.75, y: boss.y + 0.2, kind: 'heavy', age: 0 });
   game.pickups.push(maybeDrop('boss', boss.x, boss.y, game.random));
-  startLevel(game, boss.level + 1);
+  nextLevel(game);
+}
+
+// On to the next level, or, after the last one, the game is won.
+export function nextLevel(game) {
+  if (game.level < LEVEL_COUNT) startLevel(game, game.level + 1);
+  else win(game);
 }
 
 // Level `level` starts: its waves, after a lull (and no boss, whatever was on).
@@ -189,8 +202,39 @@ export function startLevel(game, level) {
   game.level = level;
   game.stage = 'wave';
   game.stageTime = 0;
-  game.nextSpawn = LULL;
+  game.waves = levelWaves(level);
+  game.nextWave = 0;
   game.events.push({ type: 'level', level });
+}
+
+// The campaign is over and won: whatever is left on the field blows up and its shots go, nothing
+// more comes or can hurt the plane, and the game ends a moment later.
+function win(game) {
+  for (const enemy of game.enemies) {
+    if (enemy.down) continue;
+    enemy.down = true;
+    blowUp(game, enemy, enemy.type);
+  }
+  game.enemyShots.length = 0;
+  game.boss = null;
+  game.stage = 'won';
+  game.stageTime = 0;
+  game.won = true;
+  game.ending = RULES.victoryFor;
+  game.events.push({ type: 'won' });
+}
+
+// The level's script, as it comes due: each ship enters at the top on time, after the lull (a
+// debug session may hold them back: they count as come all the same, so the level still moves
+// on). Once all have come and none is left on the field, the boss.
+function sendWaves(game) {
+  const { waves } = game;
+  const time = game.stageTime - LULL;
+  while (game.nextWave < waves.length && waves[game.nextWave].at <= time) {
+    const { type, x, speed } = waves[game.nextWave++];
+    if (game.cheats?.waves !== false) game.enemies.push(enemyAt(type, game.random, x, HALF_H + ENEMY_TYPES[type].radius, speed));
+  }
+  if (game.nextWave === waves.length && game.enemies.length === 0) bossArrives(game);
 }
 
 // The player hit by a shot, a boss's beam or rammed by an enemy (or into a boss): the shield takes the hit if
@@ -242,27 +286,19 @@ export function stepGame(game, input = {}, rawDt = 0) {
     game.wreck = Math.max(0, game.wreck - dt);
     if (game.wreck === 0) game.over = true;
   }
+  if (game.won) {
+    game.ending = Math.max(0, game.ending - dt);
+    if (game.ending === 0) game.over = true;
+  }
 
   if (flying) {
     movePlayer(game, input, dt);
     fire(game, input, dt);
   }
 
-  // A minute of waves, then the boss. Enemies come in from the top, as many and of the kinds the
-  // level sends, until the boss arrives (a carrier launches its own, bossWeapons.js).
+  // The level's waves, then its boss (a carrier launches ships of its own, bossWeapons.js).
   game.stageTime += dt;
-  if (game.stage === 'wave' && game.stageTime >= LEVEL_LENGTH) bossArrives(game);
-  // A debug session may send other kinds, more or fewer, or none (spawnRate 0).
-  const { cheats } = game;
-  if (game.stage === 'wave' && cheats?.spawnRate !== 0) {
-    game.nextSpawn -= dt;
-    if (game.nextSpawn <= 0) {
-      const rules = levelRules(game.level);
-      const types = cheats?.types.length ? cheats.types : rules.types;
-      game.enemies.push(makeEnemy(pickType(types, random), random, HALF_W, HALF_H));
-      game.nextSpawn += rules.spawnEvery / (cheats?.spawnRate ?? 1);
-    }
-  }
+  if (game.stage === 'wave') sendWaves(game);
 
   for (const shot of game.shots) {
     shot.x += shot.vx * dt;
@@ -337,7 +373,7 @@ export function stepGame(game, input = {}, rawDt = 0) {
       }
     }
   }
-  if (flying && game.invulnerable === 0) hitPlayer(game);
+  if (flying && !game.won && game.invulnerable === 0) hitPlayer(game);
 
   // Off the field, spent or shot down: gone.
   const margin = 1;

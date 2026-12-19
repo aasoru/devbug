@@ -1,14 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import { createGame, FIELD, RULES, stepGame } from '@/components/SkyRaid/engine';
-import { makeEnemy } from '@/components/SkyRaid/enemies';
+import { enemyAt } from '@/components/SkyRaid/enemies';
 import { DAMAGE, MAX_HEALTH } from '@/components/SkyRaid/damage';
 import { DROP_CHANCE, maybeDrop, PICKUP, POWER_UPS, RAPID_RATE, REPAIR, REPAIR_AT_FULL_POINTS, SHIELD_GRACE } from '@/components/SkyRaid/powerUps';
+
+// A wave that never comes: no enemies, and (the level never over) no boss.
+const NEVER = [{ at: Infinity, type: 'dart', x: 0, speed: 0 }];
 
 const run = (game, seconds, input = {}) => {
   for (let i = 0; i < Math.round(seconds * 60); i++) stepGame(game, input, 1 / 60);
   return game;
 };
-const quietGame = () => Object.assign(createGame(1), { nextSpawn: Infinity });
+const quietGame = () => Object.assign(createGame(1), { waves: NEVER });
 // A pickup of `kind` right on the plane (taken in the next step, after that step's firing).
 const onPlane = (game, kind) => game.pickups.push({ x: game.player.x, y: game.player.y, kind, age: 0 });
 const take = (game, kind) => {
@@ -38,7 +41,7 @@ describe('Sky Raid power-ups', () => {
   it('shooting an enemy down can leave a pickup that drifts down the field and away', () => {
     const game = quietGame();
     game.random = () => 0; // always drops
-    game.enemies.push({ ...makeEnemy('dart', () => 0.5, FIELD.width / 2, FIELD.height / 2), x: 2, y: 3, vy: 0, fireIn: Infinity });
+    game.enemies.push({ ...enemyAt('dart', () => 0.5, 0, FIELD.height / 2), x: 2, y: 3, vy: 0, fireIn: Infinity });
     game.shots.push({ x: 2, y: 2.8, vx: 0 });
     stepGame(game, {}, 1 / 60);
     expect(game.pickups).toHaveLength(1);

@@ -37,6 +37,7 @@ export function DebugStats({ game }) {
       {[
         `fps ${stats.fps}`,
         `level ${stats.level} · ${stats.stage} ${stats.stageTime.toFixed(1)} s`,
+        `ships sent ${stats.sent}`,
         `boss ${stats.boss}`,
         `health ${stats.health}${stats.shield ? ' +shield' : ''}`,
         `enemies ${stats.enemies} · pickups ${stats.pickups}`,

@@ -1,18 +1,14 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { BOSS_ORDER } from '../bossDesigns';
-import { ENEMY_TYPES } from '../enemies';
 import { collect, POWER_UPS } from '../powerUps';
-import { bossNow, setHealth, skipLevel, SPAWN_RATES, SPEEDS } from './cheats';
+import { bossNow, nextWaveNow, setHealth, skipLevel, SPEEDS } from './cheats';
 
-const TYPES = Object.keys(ENEMY_TYPES);
 const SPEED_OPTIONS = SPEEDS.map((speed) => ({ value: String(speed), label: `${speed}×` }));
-const SPAWN_OPTIONS = SPAWN_RATES.map((rate) => ({ value: String(rate), label: rate === 0 ? 'None' : `${rate}×` }));
 
 const Section = ({ title, children }) => (
   <section className="flex flex-col gap-2">
@@ -32,8 +28,6 @@ const focusFirstControl = (el) => el?.querySelector('button, select, input')?.fo
 // back to the Debug button. Dark like the game's other panels; real controls with labels.
 export function DebugPanel({ cheats, onChange, game, onClose }) {
   const act = (action) => () => action(game.current);
-  const toggleType = (type) =>
-    onChange({ types: cheats.types.includes(type) ? cheats.types.filter((t) => t !== type) : [...cheats.types, type] });
 
   return (
     <aside
@@ -53,16 +47,10 @@ export function DebugPanel({ cheats, onChange, game, onClose }) {
       </Section>
 
       <Section title="Enemies">
-        <Select label="How often" value={String(cheats.spawnRate)} onChange={(rate) => onChange({ spawnRate: Number(rate) })} options={SPAWN_OPTIONS} />
-        <p className="text-xs text-muted-foreground">Only these kinds (none ticked: the level’s own)</p>
-        <div className="grid grid-cols-2 gap-2">
-          {TYPES.map((type) => (
-            <label key={type} className="flex items-center gap-2">
-              <Checkbox checked={cheats.types.includes(type)} onClick={() => toggleType(type)} aria-label={type} />
-              {type}
-            </label>
-          ))}
-        </div>
+        <Switch label="Waves" checked={cheats.waves} onChange={(waves) => onChange({ waves })} />
+        <Row>
+          <Small onClick={act(nextWaveNow)}>Next wave now</Small>
+        </Row>
       </Section>
 
       <Section title="Level">

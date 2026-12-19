@@ -49,6 +49,13 @@ export const SOUNDS = {
     { wave: 'sine', from: 90, to: 25, duration: 1.4, volume: 0.4 },
     { wave: 'noise', from: 2400, to: 120, duration: 0.6, volume: 0.22, at: 0.35 },
   ],
+  won: [ // the last boss is down and the game is won: a fanfare, once its blast has rung out a little
+    { wave: 'triangle', from: 523, to: 523, duration: 0.14, volume: 0.1, at: 0.6 },
+    { wave: 'triangle', from: 659, to: 659, duration: 0.14, volume: 0.1, at: 0.74 },
+    { wave: 'triangle', from: 784, to: 784, duration: 0.14, volume: 0.1, at: 0.88 },
+    { wave: 'triangle', from: 1047, to: 1047, duration: 0.6, volume: 0.1, at: 1.02 },
+    { wave: 'triangle', from: 784, to: 784, duration: 0.6, volume: 0.06, at: 1.02 },
+  ],
   crash: [ // the player's plane goes down
     { wave: 'noise', from: 2000, to: 60, duration: 1.2, volume: 0.32 },
     { wave: 'sine', from: 140, to: 30, duration: 1.1, volume: 0.4 },

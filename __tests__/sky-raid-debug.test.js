@@ -1,8 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { bossNow, defaultCheats, readCheats, setHealth, skipLevel, snapshot } from '@/components/SkyRaid/debug/cheats';
+import { bossNow, defaultCheats, nextWaveNow, readCheats, setHealth, skipLevel, snapshot } from '@/components/SkyRaid/debug/cheats';
 import { MAX_HEALTH } from '@/components/SkyRaid/damage';
 import { createGame, RULES, stepGame } from '@/components/SkyRaid/engine';
-import { LULL } from '@/components/SkyRaid/levels';
+import { LEVEL_COUNT, levelWaves, LULL } from '@/components/SkyRaid/levels';
+
+// A wave that never comes: no enemies, and (the level never over) no boss.
+const NEVER = [{ at: Infinity, type: 'dart', x: 0, speed: 0 }];
 
 const run = (game, seconds) => {
   for (let i = 0; i < Math.round(seconds * 60); i++) stepGame(game, {}, 1 / 60);
@@ -23,10 +26,10 @@ describe('Sky Raid debug', () => {
   it('reads back stored settings, and falls back to the defaults for anything broken', () => {
     expect(readCheats(null)).toEqual(defaultCheats());
     expect(readCheats('not json')).toEqual(defaultCheats());
-    const stored = { invulnerable: true, speed: 0.5, spawnRate: 0, types: ['heavy', 'dart'], hitboxes: true, stats: false, seed: 42 };
-    expect(readCheats(JSON.stringify(stored))).toEqual({ ...stored, types: ['dart', 'heavy'] });
-    const broken = { invulnerable: 'yes', speed: 3, spawnRate: -1, types: ['dragon', 'diver'], seed: -5 };
-    expect(readCheats(JSON.stringify(broken))).toEqual({ ...defaultCheats(), types: ['diver'] });
+    const stored = { invulnerable: true, speed: 0.5, waves: false, hitboxes: true, stats: false, seed: 42 };
+    expect(readCheats(JSON.stringify(stored))).toEqual(stored);
+    const broken = { invulnerable: 'yes', speed: 3, waves: 0, seed: -5, spawnRate: 2 }; // spawnRate: an old setting
+    expect(readCheats(JSON.stringify(broken))).toEqual(defaultCheats());
   });
 
   it('a real game has no cheats', () => {
@@ -35,19 +38,29 @@ describe('Sky Raid debug', () => {
 
   it('invulnerable: hits still land, but take no health', () => {
     const game = cheating({ invulnerable: true });
-    game.nextSpawn = Infinity;
+    game.waves = NEVER;
     game.enemyShots.push({ x: 0, y: RULES.playerY, vx: 0, vy: 0, kind: 'missile' });
     stepGame(game, {}, 1 / 60);
     expect(game.health).toBe(MAX_HEALTH);
     expect(game.events.map((e) => e.type)).toEqual(['hit']); // still seen and heard
   });
 
-  it('enemies: only the kinds picked, as often as asked, or none', () => {
-    expect(new Set(spawnedIn(cheating({ types: ['heavy'] }), 20))).toEqual(new Set(['heavy']));
-    expect(spawnedIn(cheating({ spawnRate: 0 }), 20)).toHaveLength(0);
-    const normal = spawnedIn(cheating({}), 30).length;
-    const double = spawnedIn(cheating({ spawnRate: 2 }), 30).length;
-    expect(double).toBeGreaterThan(normal * 1.7);
+  it('waves off: no enemies come, yet the level moves on to its boss as it would have', () => {
+    expect(spawnedIn(cheating({}), 20).length).toBeGreaterThan(0);
+    const game = cheating({ waves: false });
+    expect(spawnedIn(game, 2 * LULL + levelWaves(1).at(-1).at)).toHaveLength(0);
+    expect(game.boss).not.toBeNull();
+  });
+
+  it('next wave now: the next ship comes at once, and those after keep their timing', () => {
+    const game = cheating({});
+    const [first, second] = levelWaves(1);
+    nextWaveNow(game);
+    stepGame(game, {}, 1 / 60);
+    expect(game.enemies.map((e) => e.x)).toContain(first.x);
+    expect(game.stageTime - LULL).toBeCloseTo(first.at + 1 / 60, 6);
+    run(game, second.at - first.at);
+    expect(game.nextWave).toBeGreaterThanOrEqual(2);
   });
 
   it('boss now brings the boss during the waves; next level skips ahead, boss or not', () => {
@@ -59,7 +72,10 @@ describe('Sky Raid debug', () => {
     expect(game.boss).toBe(boss);
     skipLevel(game);
     expect(game.boss).toBeNull();
-    expect([game.level, game.stage, game.nextSpawn]).toEqual([2, 'wave', LULL]);
+    expect(game).toMatchObject({ level: 2, stage: 'wave', nextWave: 0, waves: levelWaves(2) });
+    const last = cheating({}, LEVEL_COUNT);
+    skipLevel(last); // past the last level: the game is won
+    expect(last.won).toBe(true);
   });
 
   it('any boss can be brought at any level, in place of the one on', () => {

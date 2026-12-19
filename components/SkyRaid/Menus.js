@@ -48,11 +48,11 @@ export function PauseMenu({ t, onResume, onOpenSettings, onOpenDebug, onQuit, se
   );
 }
 
-// reached: how far the game got ("Level 3 · 2:14").
-export function GameOver({ t, score, best, reached, onStart, onQuit }) {
+// won: whether it ended by beating the last level; reached: how far it got ("Level 3 · 2:14").
+export function GameOver({ t, won, score, best, reached, onStart, onQuit }) {
   return (
     <>
-      <Title>{t('gameOver')}</Title>
+      <Title>{won ? t('victory') : t('gameOver')}</Title>
       <p data-testid="sky-raid-final">{t('score', score)}{best > 0 && ` · ${t('best', best)}`}</p>
       <p className="text-sm text-white/80">{reached}</p>
       <Actions>

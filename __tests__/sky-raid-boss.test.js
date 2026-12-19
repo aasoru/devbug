@@ -4,7 +4,6 @@ import { BOSS_DESIGNS, BOSS_ORDER } from '@/components/SkyRaid/bossDesigns';
 import { MISSILE_SPEED } from '@/components/SkyRaid/bossWeapons';
 import { DAMAGE, MAX_HEALTH } from '@/components/SkyRaid/damage';
 import { bossArrives, createGame, FIELD, RULES, stepGame } from '@/components/SkyRaid/engine';
-import { LEVEL_LENGTH } from '@/components/SkyRaid/levels';
 
 const run = (game, seconds) => {
   for (let i = 0; i < Math.round(seconds * 60); i++) stepGame(game, {}, 1 / 60);
@@ -86,11 +85,10 @@ describe('Sky Raid bosses', () => {
     expect(guns.find((g) => g.type === 'missiles')).toMatchObject({ every: 2.6 });
   });
 
-  it('the level’s boss comes in after a minute of waves, and no more waves come while it is on', () => {
-    const game = Object.assign(createGame(3), { health: 1e6 });
-    run(game, LEVEL_LENGTH - 0.1);
-    expect(game.boss).toBeNull();
-    const events = until(game, (g) => g.boss, 1);
+  it('the level’s boss comes in after its waves, and no more come while it is on', () => {
+    const game = Object.assign(createGame(3), { health: 1e9 });
+    const events = until(game, (g) => g.boss, 150);
+    expect(game.nextWave).toBe(game.waves.length);
     expect(game.stage).toBe('boss');
     expect(game.boss).toMatchObject({ level: 1, kind: 'gunship' });
     expect(events).toContainEqual({ type: 'boss' });
