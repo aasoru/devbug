@@ -1,4 +1,4 @@
-import { test, expect, PAGES, TOOLS } from './fixtures';
+import { test, expect, GAME_LOAD, PAGES, TOOLS } from './fixtures';
 
 // Works without a connection after the first visit (service worker: shared/serviceWorker.js,
 // served by app/sw.js/route.js).
@@ -46,7 +46,7 @@ test.describe('Offline (installed app)', () => {
     await ready(page); // the worker takes over only once everything, lazy chunks included, is stored
     await context.setOffline(true);
     await page.goto('/sky-raid');
-    await expect(page.getByRole('application', { name: /Sky Raid/ }).locator('canvas')).toBeVisible();
+    await expect(page.getByRole('application', { name: /Sky Raid/ }).locator('canvas')).toBeVisible(GAME_LOAD);
     await page.getByRole('button', { name: 'Start' }).click();
     await expect(page.getByRole('button', { name: 'Start' })).toBeHidden();
   });

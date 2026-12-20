@@ -1,11 +1,19 @@
-import { test, expect } from './fixtures';
+import { test, expect, GAME_LOAD } from './fixtures';
 
 test.describe('Sky Raid', () => {
   const game = (page) => page.getByRole('application', { name: /Sky Raid/ });
+  // Opens the game (or loads it again) and waits for its 3D code to load and draw.
+  const open = async (page) => {
+    await page.goto('/sky-raid');
+    await expect(game(page).locator('canvas')).toBeVisible(GAME_LOAD); // three.js loaded, WebGL drawing
+  };
+  const reload = async (page) => {
+    await page.reload();
+    await expect(game(page).locator('canvas')).toBeVisible(GAME_LOAD);
+  };
 
   test('loads, starts with the button or Enter, pauses and resumes with P or Esc', async ({ page }) => {
-    await page.goto('/sky-raid');
-    await expect(game(page).locator('canvas')).toBeVisible(); // three.js loaded, WebGL drawing
+    await open(page);
     await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
     const health = page.getByRole('meter', { name: 'Health' });
     await expect(health).toHaveAttribute('aria-valuenow', '100');
@@ -34,8 +42,7 @@ test.describe('Sky Raid', () => {
   });
 
   test('Enter starts it from the keyboard alone', async ({ page }) => {
-    await page.goto('/sky-raid');
-    await expect(game(page).locator('canvas')).toBeVisible();
+    await open(page);
     await game(page).focus();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('button', { name: 'Start' })).toBeHidden();
@@ -44,8 +51,7 @@ test.describe('Sky Raid', () => {
   test('full screen from the settings, before starting or paused; leaving it pauses the game', async ({ page }) => {
     const fullscreenIsGame = () => page.evaluate(() => document.fullscreenElement?.getAttribute('role') === 'application');
     const fullScreen = page.getByRole('switch', { name: 'Full screen' });
-    await page.goto('/sky-raid');
-    await expect(game(page).locator('canvas')).toBeVisible();
+    await open(page);
     await expect(page.getByRole('button', { name: 'Full screen' })).toHaveCount(0); // not in the play area
 
     await page.getByRole('button', { name: 'Settings' }).click(); // before starting
@@ -76,7 +82,7 @@ test.describe('Sky Raid', () => {
     await page.addInitScript(() => {
       Object.defineProperty(Document.prototype, 'fullscreenEnabled', { get: () => false });
     });
-    await page.goto('/sky-raid');
+    await open(page);
     await page.getByRole('button', { name: 'Settings' }).click();
     await page.getByRole('switch', { name: 'Full screen' }).click();
     await expect(game(page)).toHaveClass(/fixed/);
@@ -90,7 +96,7 @@ test.describe('Sky Raid', () => {
   });
 
   test('settings: language (remembered, and set on the game for screen readers), auto fire; Esc closes them', async ({ page }) => {
-    await page.goto('/sky-raid');
+    await open(page);
     await page.getByRole('button', { name: 'Settings' }).click();
     const language = page.getByRole('combobox', { name: 'Language' });
     await expect(language).toBeFocused(); // focus moves into the settings
@@ -105,7 +111,7 @@ test.describe('Sky Raid', () => {
 
     await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: 'Configuración' })).toBeFocused(); // focus comes back
-    await page.reload();
+    await reload(page);
     await page.getByRole('button', { name: 'Empezar' }).click(); // remembered
     await expect(page.getByText('Disparo manual')).toBeVisible(); // the HUD says how to fire
     await page.keyboard.press('f'); // F switches auto fire back on
@@ -113,11 +119,11 @@ test.describe('Sky Raid', () => {
   });
 
   test('the start screen picks the starting level among those reached, and remembers it; the picker keeps its keys', async ({ page }) => {
-    await page.goto('/sky-raid');
+    await open(page);
     const level = page.getByRole('combobox', { name: 'Starting level' });
     await expect(level.locator('option')).toHaveCount(1); // a first visit: level 1 only
     await page.evaluate(() => localStorage.setItem('sky-raid:progress', JSON.stringify({ credits: 0, reached: 5, upgrades: {} })));
-    await page.reload();
+    await reload(page);
     await expect(level.locator('option')).toHaveCount(5);
     // What an arrow key does on a closed <select> depends on the system (it opens the list on macOS,
     // changes the option elsewhere): what matters is that the game doesn't swallow the key.
@@ -131,16 +137,16 @@ test.describe('Sky Raid', () => {
     await page.keyboard.press('Escape'); // closes the list, if the system opened one
     await level.selectOption('3');
     await expect(page.getByTestId('sky-raid-level')).toHaveText('Level 3 · 0:00');
-    await page.reload();
+    await reload(page);
     await expect(level).toHaveValue('3');
     await page.getByRole('button', { name: 'Start' }).click();
     await expect(page.getByRole('status')).toHaveText('Level 3');
   });
 
   test('an even level flies over land, and plays as it does in space', async ({ page }) => {
-    await page.goto('/sky-raid');
+    await open(page);
     await page.evaluate(() => localStorage.setItem('sky-raid:progress', JSON.stringify({ credits: 0, reached: 2, upgrades: {} })));
-    await page.reload();
+    await reload(page);
     await page.getByRole('combobox', { name: 'Starting level' }).selectOption('2');
     await page.getByRole('button', { name: 'Start' }).click();
     await expect(page.getByRole('status')).toHaveText('Level 2');
@@ -150,9 +156,9 @@ test.describe('Sky Raid', () => {
   });
 
   test('the hangar sells upgrades for credits, says what happened, and remembers them', async ({ page }) => {
-    await page.goto('/sky-raid');
+    await open(page);
     await page.evaluate(() => localStorage.setItem('sky-raid:progress', JSON.stringify({ credits: 1000, reached: 1, upgrades: {} })));
-    await page.reload();
+    await reload(page);
     await expect(page.getByTestId('sky-raid-credits')).toHaveText('Credits 1000');
     const hangarButton = page.getByRole('button', { name: 'Hangar' });
     await hangarButton.click();
@@ -173,21 +179,21 @@ test.describe('Sky Raid', () => {
     await page.keyboard.press('Escape');
     await expect(hangar).toBeHidden();
     await expect(hangarButton).toBeFocused(); // back where it was opened
-    await page.reload();
+    await reload(page);
     await expect(page.getByTestId('sky-raid-credits')).toHaveText('Credits 700');
     await page.getByRole('button', { name: 'Hangar' }).click();
     await expect(page.getByRole('button', { name: 'Buy · 700' })).toHaveAccessibleDescription(/Armor.*1 of 3/);
   });
 
   test('the sound switch in the settings and M switch the sound, and it is remembered', async ({ page }) => {
-    await page.goto('/sky-raid');
+    await open(page);
     await expect(page.getByRole('button', { name: 'Sound' })).toHaveCount(0); // not in the play area
     const sound = page.getByRole('switch', { name: 'Sound' });
     await page.getByRole('button', { name: 'Settings' }).click();
     await expect(sound).toHaveAttribute('aria-checked', 'true');
     await sound.click();
     await expect(sound).toHaveAttribute('aria-checked', 'false');
-    await page.reload();
+    await reload(page);
     await page.getByRole('button', { name: 'Settings' }).click();
     await expect(sound).toHaveAttribute('aria-checked', 'false');
     await page.getByRole('button', { name: 'Back' }).click();
@@ -199,20 +205,20 @@ test.describe('Sky Raid', () => {
   });
 
   test('the best score is remembered and shown on the start screen; a broken one is ignored', async ({ page }) => {
-    await page.goto('/sky-raid');
+    await open(page);
     await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
     await expect(page.getByTestId('sky-raid-best')).toHaveCount(0); // no record yet, nothing to show
     await page.evaluate(() => localStorage.setItem('sky-raid:best', '1250'));
-    await page.reload();
+    await reload(page);
     await expect(page.getByTestId('sky-raid-best')).toHaveText('Best 1250');
     await page.evaluate(() => localStorage.setItem('sky-raid:best', 'oops'));
-    await page.reload();
+    await reload(page);
     await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
     await expect(page.getByTestId('sky-raid-best')).toHaveCount(0);
   });
 
   test('quit to the menu from the pause; Exit leaves for the home page', async ({ page }) => {
-    await page.goto('/sky-raid');
+    await open(page);
     await page.getByRole('button', { name: 'Start' }).click();
     await page.keyboard.press('p');
     await page.getByRole('button', { name: 'Quit to menu' }).click();
@@ -222,7 +228,7 @@ test.describe('Sky Raid', () => {
   });
 
   test('it pauses on its own when the tab goes to the background', async ({ page }) => {
-    await page.goto('/sky-raid');
+    await open(page);
     await page.getByRole('button', { name: 'Start' }).click();
     await page.evaluate(() => {
       Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });

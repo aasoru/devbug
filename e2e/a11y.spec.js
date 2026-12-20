@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { test, expect, PAGES } from './fixtures';
+import { test, expect, GAME_LOAD, PAGES } from './fixtures';
 import { makePng } from './png';
 
 // WCAG 2.2 level AA, checked by axe-core (CLAUDE.md, "Usability & accessibility"). axe catches
@@ -88,6 +88,7 @@ for (const scheme of ['light', 'dark']) {
 
     test('sky raid in use: hangar, settings, playing, paused, full screen', async ({ page }) => {
       await page.goto('/sky-raid');
+      await expect(page.getByRole('application', { name: /Sky Raid/ }).locator('canvas')).toBeVisible(GAME_LOAD);
       await page.getByRole('button', { name: 'Hangar' }).click();
       await page.getByRole('button', { name: 'Buy · 300' }).click(); // a status line to check too
       await expectAccessible(page, 'sky raid hangar');

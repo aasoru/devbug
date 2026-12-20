@@ -19,6 +19,11 @@ export const test = base.extend({
 
 export { expect };
 
+// How long a game may take to show its canvas the first time: its 3D code (three.js) loads on
+// demand, then WebGL starts, which on a busy machine running tests in parallel can take longer
+// than an expectation's usual 5 s.
+export const GAME_LOAD = { timeout: 15_000 };
+
 // What the user should see for each tool, written out here on purpose (not read from
 // shared/tools.js): a typo in the app's list must fail these tests, not pass them.
 export const TOOLS = [
