@@ -52,6 +52,7 @@ export function Backdrop({ playing, calm, level }) {
     const wanted = terrainFor(level);
     if (shown.current === undefined) shown.current = wanted;
     if (wanted !== shown.current) {
+      ground.current.prepare(wanted); // built while the backdrop dims, so it goes unseen
       dark.current = Math.min(1, dark.current + delta / DIM.out);
       if (dark.current === 1) shown.current = wanted; // changed while nothing shows
     } else {
