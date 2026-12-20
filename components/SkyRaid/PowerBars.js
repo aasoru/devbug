@@ -1,7 +1,9 @@
+import { twMerge } from 'tailwind-merge';
+
 import { POWER_UPS } from './powerUps';
 import { POWER_UP_COLORS } from './models/powerUpModels';
 
-// The timed powers the plane has now, bottom left: each named, with a bar emptying as it wears off
+// The timed powers the plane has now (where, is up to the HUD: className): each named, with a bar emptying as it wears off
 // (a progressbar for screen readers, its value in seconds). The shield isn't timed: it shows as a
 // bubble around the health bar (HealthBar). The bars get a new width once a second and slide to
 // it linearly over that second, so they empty smoothly without the page redrawing every frame;
@@ -30,10 +32,10 @@ function Bar({ t, kind, seconds }) {
   );
 }
 
-export function PowerBars({ t, powers }) {
+export function PowerBars({ t, powers, className }) {
   if (!powers.spread && !powers.rapid) return null;
   return (
-    <ul data-testid="sky-raid-powers" className="pointer-events-none absolute bottom-3 left-3 flex flex-col gap-2 text-xs font-semibold text-white text-shadow-sm text-shadow-black">
+    <ul data-testid="sky-raid-powers" className={twMerge('pointer-events-none flex flex-col gap-2 text-xs font-semibold text-white text-shadow-sm text-shadow-black', className)}>
       {powers.spread > 0 && <Bar t={t} kind="spread" seconds={powers.spread} />}
       {powers.rapid > 0 && <Bar t={t} kind="rapid" seconds={powers.rapid} />}
     </ul>

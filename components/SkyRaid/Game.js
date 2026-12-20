@@ -15,11 +15,13 @@ import { keyAction } from './keys';
 import { Scene } from './Scene';
 import { useBestScore } from './hooks/useBestScore';
 import { useCampaign } from './hooks/useCampaign';
+import { FRAMINGS } from './hooks/useFieldCamera';
 import { useKeyboardControls } from './hooks/useKeyboardControls';
 import { usePanel } from './hooks/usePanel';
 import { useProgress } from './hooks/useProgress';
 import { useSettings } from './hooks/useSettings';
 import { useSoundEffects } from './hooks/useSoundEffects';
+import { useWideFrame } from './hooks/useWideFrame';
 
 // The debug tools (panel, stats, hitboxes), in development only. The build fills in
 // NODE_ENV, so in production DEBUG is the constant false: these imports are dead code, and the
@@ -74,6 +76,7 @@ export default function Game() {
   // Leaving full screen pauses: in the browser's full screen Esc only ends it (the page never
   // sees that key), and whoever leaves it mid-game probably wants a break.
   const screen = useFullscreen(container, undefined, () => setPhase((p) => (p === 'playing' ? 'paused' : p)));
+  const wide = useWideFrame(container);
 
   const play = () => {
     setPhase('playing');
@@ -168,10 +171,9 @@ export default function Game() {
       aria-label={t('gameLabel')}
       className={twMerge(FRAME.page, screen.fullscreen && FRAME.fullscreen, screen.overlay && FRAME.overlay)}
     >
-      {/* Seen from behind and above: tilted enough to look 3D (the far end is 81% as wide as the
-          near one), back enough for the whole field to fit a 5:7 view. */}
-      <Canvas camera={{ position: [0, -6, 19], fov: 45 }} dpr={[1, 2]} frameloop={phase === 'playing' ? 'always' : 'demand'}>
-        <Scene game={game} playing={phase === 'playing'} level={hud.level} keys={keys} autoFire={settings.autoFire} sound={sound} onChange={onChange} />
+      {/* The camera's framing follows the frame's shape (useFieldCamera); it starts as a tall one. */}
+      <Canvas camera={{ position: FRAMINGS.tall.position, fov: 45 }} dpr={[1, 2]} frameloop={phase === 'playing' ? 'always' : 'demand'}>
+        <Scene game={game} playing={phase === 'playing'} level={hud.level} wide={wide} keys={keys} autoFire={settings.autoFire} sound={sound} onChange={onChange} />
         {Hitboxes && <Hitboxes game={game} />}
       </Canvas>
       <Hud
@@ -185,6 +187,7 @@ export default function Game() {
         hud={hud}
         best={best}
         expanded={screen.expanded}
+        wide={wide}
         actions={actions}
         panelButtonRef={panels.buttonRef}
       />

@@ -4,7 +4,7 @@ import { Meter } from './Meter';
 
 const LOW = 30; // at or under this, the bar turns red (its width already says how low)
 
-// The plane's health, top right: a bar, read as "70 of 100" (max: its full bar, more with the
+// The plane's health: a bar, read as "70 of 100" (max: its full bar, more with the
 // hangar's armor). With the shield up, a blue bubble wraps it (the shield guards it: it takes the
 // next hit), and it's read as "…, shielded".
 export function HealthBar({ t, health, max, shielded }) {

@@ -13,6 +13,7 @@ import { Lighting } from './Lighting';
 import { Pickups } from './Pickups';
 import { RULES, stepGame } from './engine';
 import { shakeAt } from './shake';
+import { useFieldCamera } from './hooks/useFieldCamera';
 import { usePointerTarget } from './hooks/usePointerTarget';
 import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion';
 import { PlayerShip } from './models/PlayerShip';
@@ -63,8 +64,10 @@ const input = { x: 0, y: 0, target: null, fire: false };
 // with the keys (`keys`: { x, y, fire }) or the pointer, firing on its own if `autoFire`; plays
 // the step's sounds (sound.play) and reports score / health / powers / level, its stage and the
 // boss's life and kind / time / end (onChange) only when they change (times by the whole second, as the
-// HUD shows them). `level` sets the backdrop: its sky, or its land (terrain.js).
-export function Scene({ game, playing, level, keys, autoFire, sound, onChange }) {
+// HUD shows them). `level` sets the backdrop: its sky, or its land (terrain.js). `wide`: the frame
+// is wide (useWideFrame), which the camera's framing follows.
+export function Scene({ game, playing, level, wide, keys, autoFire, sound, onChange }) {
+  useFieldCamera(wide);
   const plane = useRef(null);
   // For the plane's jets, shield bubble and hit effects: s since the shield last broke and since
   // damage last got through (game time: they freeze with the game).

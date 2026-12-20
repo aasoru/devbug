@@ -78,6 +78,28 @@ test.describe('Sky Raid', () => {
     await expect(page.getByText('Paused')).toBeVisible();
   });
 
+  test('in a wide frame (full screen on a wide screen) the readouts sit beside the field, not over it', async ({ page }) => {
+    const box = (testId) => page.getByTestId(testId).boundingBox();
+    await open(page);
+    await page.getByRole('button', { name: 'Start' }).click();
+    // On the page the frame is tall: score, level and health in one line across the top.
+    let [score, level, health] = [await box('sky-raid-score'), await box('sky-raid-level'), await box('sky-raid-health')];
+    expect(Math.abs(score.y - level.y)).toBeLessThan(score.height);
+    expect(level.x).toBeGreaterThan(score.x + score.width);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('switch', { name: 'Full screen' }).click();
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: 'Resume' }).click();
+    // Full screen on a 16:9 screen: a column on each side, the field between them.
+    const frame = await game(page).boundingBox();
+    await expect.poll(async () => (await box('sky-raid-level')).y).toBeGreaterThan((await box('sky-raid-score')).y + 1);
+    [score, level, health] = [await box('sky-raid-score'), await box('sky-raid-level'), await box('sky-raid-health')];
+    expect(Math.abs(level.x - score.x)).toBeLessThan(2); // one under the other, on the left
+    expect(score.x + score.width).toBeLessThan(frame.width * 0.25);
+    expect(health.x).toBeGreaterThan(frame.width * 0.75); // on the right
+  });
+
   test('without the Fullscreen API (iPhone Safari), full screen covers the page; Esc leaves it paused', async ({ page }) => {
     await page.addInitScript(() => {
       Object.defineProperty(Document.prototype, 'fullscreenEnabled', { get: () => false });
