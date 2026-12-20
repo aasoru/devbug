@@ -76,7 +76,7 @@ describe('Sky Raid bosses', () => {
         });
       }
     }
-    expect(bossRules(100).points).toBe(100_000);
+    expect(bossRules(100).points).toBe(300_000);
   });
 
   it('the first boss is gentle: little life, small fans far apart', () => {

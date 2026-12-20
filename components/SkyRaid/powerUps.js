@@ -3,7 +3,8 @@
 // calls these; the scene draws them.
 //   spread — two more shots from the guns, fanning out to the sides, for a while
 //   rapid  — twice the rate of fire, for a while
-//   shield — takes the next hit instead of health, whatever its damage, then goes
+//   shield — takes the next hit instead of health, whatever its damage, then goes (a second one
+//            while it's up repairs instead: a pickup is never wasted)
 //   repair — gives back some health (at full health, points instead)
 
 export const POWER_UPS = {
@@ -16,7 +17,7 @@ export const POWER_UPS = {
 export const DROP_CHANCE = { dart: 0.06, weaver: 0.1, diver: 0.12, heavy: 0.5, boss: 1 };
 export const PICKUP = { radius: 0.4, fall: 1.5 }; // world units, units/s down the field
 export const REPAIR = 30; // health it gives back
-export const REPAIR_AT_FULL_POINTS = 500;
+export const REPAIR_AT_FULL_POINTS = 1500; // worth a few enemies (enemies.js)
 export const RAPID_RATE = 2; // times faster
 export const SPREAD_SPEED = 3; // sideways speed of spread's side shots (units/s)
 export const SHIELD_GRACE = 1; // s safe after the shield takes a hit, so the next shot doesn't land at once
@@ -41,8 +42,10 @@ export function maybeDrop(type, x, y, random) {
   return { x, y, kind: pickKind(random), age: 0 };
 }
 
-// Gives the game the power-up `kind`. Timed ones and the shield start over (they don't add up).
-export function collect(game, kind) {
+// Gives the game the power-up `kind`. Timed ones start over (they don't add up). A shield picked
+// up while one is already up works as a repair, and says so (its event is a repair's).
+export function collect(game, picked) {
+  const kind = picked === 'shield' && game.power.shield ? 'repair' : picked;
   const { lasts } = POWER_UPS[kind];
   if (lasts) game.power[kind] = lasts;
   else if (kind === 'shield') game.power.shield = true;

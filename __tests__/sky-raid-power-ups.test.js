@@ -123,6 +123,27 @@ describe('Sky Raid power-ups', () => {
     expect(game.score).toBe(REPAIR_AT_FULL_POINTS);
   });
 
+  it('a shield picked up while one is up repairs instead, and says so; the shield stays one hit', () => {
+    const game = quietGame();
+    game.power.shield = true;
+    game.health = 50;
+    onPlane(game, 'shield');
+    stepGame(game, {}, 1 / 60);
+    expect(game.health).toBe(50 + REPAIR);
+    expect(game.power.shield).toBe(true);
+    expect(game.events).toContainEqual({ type: 'power', kind: 'repair' }); // shown and heard as a repair
+    game.health = MAX_HEALTH; // at full, like any repair: points
+    onPlane(game, 'shield');
+    stepGame(game, {}, 1 / 60);
+    expect(game.score).toBe(REPAIR_AT_FULL_POINTS);
+    // Still a single shield: one hit takes it.
+    game.invulnerable = 0;
+    game.enemyShots.push({ x: game.player.x, y: game.player.y, vx: 0, vy: 0, kind: 'shot' });
+    stepGame(game, {}, 1 / 60);
+    expect(game.power.shield).toBe(false);
+    expect(game.health).toBe(MAX_HEALTH);
+  });
+
   it('a plane that is down takes nothing', () => {
     const game = Object.assign(quietGame(), { wreck: 1 });
     onPlane(game, 'repair');

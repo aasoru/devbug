@@ -19,7 +19,7 @@ export const bossLap = (level) => Math.floor((level - 1) / BOSS_ORDER.length);
 
 // What the boss of `level` is like (of `kind`, if given: debug can bring any boss anywhere).
 export function bossRules(level, kind = bossKind(level)) {
-  return { kind, points: 1000 * level, ...BOSS_DESIGNS[kind].rules(bossLap(level)) };
+  return { kind, points: 3000 * level, ...BOSS_DESIGNS[kind].rules(bossLap(level)) };
 }
 
 // The boss of `level` (of `kind`, if given), just above the top of a field `halfH` high. Its
