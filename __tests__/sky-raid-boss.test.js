@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { BOSS, bossKind, bossLap, bossRules, makeBoss, touchingBoss } from '@/components/SkyRaid/boss';
 import { BOSS_DESIGNS, BOSS_ORDER } from '@/components/SkyRaid/bossDesigns';
 import { fireGuns, MISSILE_SPEED } from '@/components/SkyRaid/bossWeapons';
-import { DAMAGE, MAX_HEALTH } from '@/components/SkyRaid/damage';
+import { DAMAGE, MAX_HEALTH, RAM_HITS } from '@/components/SkyRaid/damage';
 import { bossArrives, createGame, FIELD, RULES, stepGame } from '@/components/SkyRaid/engine';
 import { KIT_PARTS } from '@/components/SkyRaid/models/kit';
 
@@ -326,7 +326,7 @@ describe('Sky Raid bosses', () => {
     expect(game).toMatchObject({ level: 2, stage: 'cleared' });
   });
 
-  it('flying into it does damage, and the boss is none the worse', () => {
+  it('flying into it hurts both: the plane a lot, the boss a little (as much as a few shots)', () => {
     const game = settled();
     const { health } = game;
     const { hp } = game.boss;
@@ -334,7 +334,32 @@ describe('Sky Raid bosses', () => {
     game.boss.guns.length = 0; // only the ramming counts
     stepGame(game, {}, 1 / 60);
     expect(game.health).toBe(health - DAMAGE.bossRam);
-    expect(game.boss.hp).toBe(hp);
+    expect(game.boss.hp).toBe(hp - RAM_HITS);
+    expect(game.boss.flash).toBeGreaterThan(0);
+    stepGame(game, {}, 1 / 60); // still touching, but the plane is safe for a moment: no second ram
+    expect(game.boss.hp).toBe(hp - RAM_HITS);
+  });
+
+  it('a ram can finish a boss off; a shielded fortress turns it away', () => {
+    const game = settled();
+    game.boss.guns.length = 0;
+    game.boss.hp = RAM_HITS;
+    const { points } = game.boss;
+    Object.assign(game.player, { x: game.boss.x, y: game.boss.y - game.boss.ry - 0.2 });
+    stepGame(game, {}, 1 / 60);
+    expect(game.boss).toBeNull();
+    expect(game.stage).toBe('cleared');
+    expect(game.score).toBe(points);
+
+    const fortress = settled(1, 'fortress');
+    fortress.boss.guns.length = 0;
+    fortress.boss.sweep = 0;
+    const { hp } = fortress.boss;
+    const { health } = fortress;
+    Object.assign(fortress.player, { x: fortress.boss.x, y: fortress.boss.y - fortress.boss.ry - 0.2 });
+    stepGame(fortress, {}, 1 / 60);
+    expect(fortress.health).toBe(health - DAMAGE.bossRam); // the plane still pays
+    expect(fortress.boss.hp).toBe(hp);
   });
 
   it('a new boss starts above the field, at full life', () => {

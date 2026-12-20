@@ -8,9 +8,9 @@
 // replayed exactly in tests.
 // Each step also lists what happened in it (game.events: shots, blasts, hits) for the sound.
 
-import { bossFire, makeBoss, moveBoss, shootBoss, touchingBoss, turretsDown } from './boss';
+import { bossFire, makeBoss, moveBoss, ramBoss, shootBoss, touchingBoss, turretsDown } from './boss';
 import { beamOn } from './bossWeapons';
-import { absorb, MAX_HEALTH, worst } from './damage';
+import { absorb, MAX_HEALTH, RAM_HITS, worst } from './damage';
 import { enemyAt, enemyFire, ENEMY_TYPES, HIT_FLASH, moveEnemy } from './enemies';
 import { LEVEL_COUNT, levelWaves, LULL } from './levels';
 import { collect, maybeDrop, noPowers, PICKUP, SHIELD_GRACE, shotInterval, volley, wearOff } from './powerUps';
@@ -260,9 +260,25 @@ function sendWaves(game) {
   if (game.nextWave === waves.length && game.enemies.length === 0) bossArrives(game);
 }
 
-// The player hit by a shot, a boss's beam or rammed by an enemy (or into a boss): the shield takes the hit if
-// it's up, and goes; otherwise the attack's damage (damage.js) comes off health. Then a moment of
-// safety, shorter if the shield took it. At no health the plane goes down.
+// `hits` taken by an enemy (shots, or a ram: RAM_HITS): it flashes, so a hit it survives doesn't
+// look missed; at no toughness left it goes down, scores, blows up and may leave a pickup.
+// Returns whether it went down.
+function hurtEnemy(game, enemy, hits) {
+  enemy.hp -= hits;
+  enemy.flash = HIT_FLASH;
+  if (enemy.hp > 0) return false;
+  enemy.down = true;
+  game.score += ENEMY_TYPES[enemy.type].points;
+  blowUp(game, enemy, enemy.type);
+  const pickup = maybeDrop(enemy.type, enemy.x, enemy.y, game.random);
+  if (pickup) game.pickups.push(pickup);
+  return true;
+}
+
+// The player hit by a shot, a boss's beam or flying into an enemy or a boss: the shield takes the
+// hit if it's up, and goes; otherwise the attack's damage (damage.js) comes off health. Then a
+// moment of safety, shorter if the shield took it. At no health the plane goes down. A ram hurts
+// what's rammed too (RAM_HITS), so a small enemy goes down and a heavy or a boss takes a dent.
 function hitPlayer(game) {
   const { player } = game;
   const shot = game.enemyShots.find((s) => touching(s, RULES.shotRadius, player, RULES.playerRadius));
@@ -271,10 +287,8 @@ function hitPlayer(game) {
   const beam = game.boss && beamOn(game.boss, player, RULES.playerRadius);
   if (!shot && !enemy && !rammed && !beam) return;
   if (shot) shot.spent = true;
-  if (enemy) {
-    enemy.down = true;
-    blowUp(game, enemy, enemy.type);
-  }
+  if (enemy) hurtEnemy(game, enemy, RAM_HITS);
+  if (rammed && ramBoss(game.boss, RAM_HITS) === 'hit' && game.boss.hp <= 0) bossDown(game);
   // The shield breaking sounds and looks different from damage getting through.
   const damage = game.cheats?.invulnerable ? 0 : worst(shot?.kind, enemy && 'ram', rammed && 'bossRam', beam && 'laser'); // hit, but unhurt
   if (absorb(game, damage)) {
@@ -346,23 +360,14 @@ export function stepGame(game, input = {}, rawDt = 0) {
     bossFire(game.boss, game, dt);
   }
 
-  // Shots against enemies: the shot goes; the enemy loses a point of toughness, and at none it
-  // goes down and scores. A tough one that takes the hit flashes, so the hit doesn't look missed.
+  // Shots against enemies: the shot goes, and the enemy loses a point of toughness (hurtEnemy);
+  // one it survives makes the armour's sound.
   for (const enemy of game.enemies) {
-    const { radius, points } = ENEMY_TYPES[enemy.type];
+    const { radius } = ENEMY_TYPES[enemy.type];
     for (const shot of game.shots) {
       if (!shot.spent && touching(shot, RULES.shotRadius, enemy, radius)) {
         shot.spent = true;
-        enemy.hp -= 1;
-        enemy.flash = HIT_FLASH;
-        if (enemy.hp <= 0) {
-          enemy.down = true;
-          game.score += points;
-          blowUp(game, enemy, enemy.type);
-          const pickup = maybeDrop(enemy.type, enemy.x, enemy.y, random);
-          if (pickup) game.pickups.push(pickup);
-          break;
-        }
+        if (hurtEnemy(game, enemy, 1)) break;
         game.events.push({ type: 'armor' });
       }
     }

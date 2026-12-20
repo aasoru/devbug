@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { blastLife, createGame, FIELD, makeRandom, RULES, stepGame } from '@/components/SkyRaid/engine';
-import { DAMAGE, MAX_HEALTH } from '@/components/SkyRaid/damage';
+import { DAMAGE, MAX_HEALTH, RAM_HITS } from '@/components/SkyRaid/damage';
 import { enemyAt, ENEMY_TYPES } from '@/components/SkyRaid/enemies';
 
 // A wave that never comes: no enemies, and (the level never over) no boss.
@@ -154,6 +154,30 @@ describe('Sky Raid', () => {
     run(game, 0.5);
     expect(game.enemies).toHaveLength(0);
     expect(game.score).toBe(ENEMY_TYPES.dart.points);
+  });
+
+  it('flying into an enemy hurts both: a small one goes down (and scores), a heavy takes a dent', () => {
+    const small = quietGame();
+    small.nextShot = Infinity;
+    small.enemies.push(dart(0, RULES.playerY));
+    expect(ENEMY_TYPES.dart.hp).toBeLessThanOrEqual(RAM_HITS);
+    stepGame(small, {}, 1 / 60);
+    expect(small.health).toBe(MAX_HEALTH - DAMAGE.ram);
+    expect(small.enemies).toHaveLength(0);
+    expect(small.score).toBe(ENEMY_TYPES.dart.points); // downed is downed, however
+
+    const tough = quietGame();
+    tough.nextShot = Infinity;
+    const heavy = { ...enemyAt('heavy', () => 0.5, 0, FIELD.height / 2), x: 0, y: RULES.playerY, vy: 0, fireIn: Infinity };
+    tough.enemies.push(heavy);
+    stepGame(tough, {}, 1 / 60);
+    expect(tough.health).toBe(MAX_HEALTH - DAMAGE.ram);
+    expect(heavy.hp).toBe(ENEMY_TYPES.heavy.hp - RAM_HITS);
+    expect(heavy.flash).toBeGreaterThan(0);
+    expect(tough.enemies).toEqual([heavy]);
+    expect(tough.score).toBe(0);
+    stepGame(tough, {}, 1 / 60); // still touching, but the plane is safe for a moment: no second ram
+    expect(heavy.hp).toBe(ENEMY_TYPES.heavy.hp - RAM_HITS);
   });
 
   it('enemies come in from the top and fire downwards', () => {

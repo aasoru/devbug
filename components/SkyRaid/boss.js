@@ -108,6 +108,15 @@ export function shootBoss(boss, shot, r) {
   return 'hit';
 }
 
+// The plane flown into the boss: it takes `hits` off its life, unless its shielded core turns the
+// ram away (its turrets, out on the hull, aren't rammed). 'hit' or 'deflected'.
+export function ramBoss(boss, hits) {
+  if (shielded(boss)) return 'deflected';
+  boss.hp -= hits;
+  boss.flash = BOSS_FLASH;
+  return 'hit';
+}
+
 // Turrets shot down since the last call, each marked so it's reported only once.
 export function turretsDown(boss) {
   const down = boss.turrets.filter((turret) => turret.hp <= 0 && !turret.down);
