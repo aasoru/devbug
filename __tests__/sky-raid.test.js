@@ -15,6 +15,8 @@ const run = (game, seconds, input = {}) => {
 const quietGame = () => Object.assign(createGame(1), { waves: NEVER });
 // A dart standing still at x, y (it may fire if fireIn is given).
 const dart = (x, y, fireIn = Infinity) => ({ ...enemyAt('dart', () => 0.5, 0, FIELD.height / 2), x, y, vy: 0, fireIn });
+// The same, one hit from going down.
+const lastLegs = (x, y) => ({ ...dart(x, y), hp: 1 });
 
 describe('Sky Raid', () => {
   it('the same seed plays the same game', () => {
@@ -134,11 +136,21 @@ describe('Sky Raid', () => {
     expect(types(last)).toEqual(['dart', 'player']); // the dart it rammed, then the plane
   });
 
-  it('a shot that hits an enemy downs it and scores', () => {
+  it('each shot that hits an enemy wears it down, flashing; the last one downs it and scores', () => {
     const game = quietGame();
     game.nextShot = Infinity;
-    game.enemies.push(dart(0, 2));
-    game.shots.push({ x: 0, y: 1, vx: 0 });
+    const target = dart(0, 2);
+    game.enemies.push(target);
+    expect(target.hp).toBeGreaterThan(1); // more than one shot: a miss isn't a free kill
+    for (let left = ENEMY_TYPES.dart.hp - 1; left > 0; left--) {
+      game.shots.push({ x: 0, y: 1.8, vx: 0 });
+      stepGame(game, {}, 1 / 60);
+      expect(target.hp).toBe(left);
+      expect(target.flash).toBeGreaterThan(0);
+      expect(game.events).toContainEqual({ type: 'armor' });
+      expect(game.score).toBe(0);
+    }
+    game.shots.push({ x: 0, y: 1.8, vx: 0 });
     run(game, 0.5);
     expect(game.enemies).toHaveLength(0);
     expect(game.score).toBe(ENEMY_TYPES.dart.points);
@@ -220,7 +232,7 @@ describe('Sky Raid', () => {
   it('an enemy that goes down blows up where it was, and the blast fades away', () => {
     const game = quietGame();
     game.nextShot = Infinity;
-    game.enemies.push(dart(1, 2));
+    game.enemies.push(lastLegs(1, 2));
     game.shots.push({ x: 1, y: 1.8, vx: 0 });
     stepGame(game, {}, 1 / 60);
     expect(game.blasts).toEqual([{ x: 1, y: 2, kind: 'dart', age: 0 }]);
@@ -259,7 +271,7 @@ describe('Sky Raid', () => {
   it('a long frame is cut short, so nothing jumps through anything', () => {
     const game = quietGame();
     game.nextShot = Infinity;
-    game.enemies.push(dart(0, 2));
+    game.enemies.push(lastLegs(0, 2));
     game.shots.push({ x: 0, y: 0.5, vx: 0 });
     for (let i = 0; i < 10; i++) stepGame(game, {}, 2); // e.g. back from a background tab
     expect(game.score).toBe(ENEMY_TYPES.dart.points);

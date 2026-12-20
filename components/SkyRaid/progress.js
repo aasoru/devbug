@@ -9,7 +9,10 @@ import { BASE_PLANE } from './engine';
 import { LEVEL_COUNT } from './levels';
 
 export const PROGRESS_KEY = 'sky-raid:progress';
-export const POINTS_PER_CREDIT = 10;
+// Enemies score in proportion to how many hits they take (enemies.js), and a good player downs
+// nearly all of them: 30 points a credit keeps a level's credits (~430 on level 1) in line with
+// the hangar's prices.
+export const POINTS_PER_CREDIT = 30;
 export const REPAIR_PRICE = 3; // credits per point of health
 
 // What the hangar sells for good, each in steps, at a price per step.
