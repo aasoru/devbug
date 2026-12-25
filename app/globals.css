@@ -2,7 +2,10 @@
 
 @custom-variant dark (&:is(.dark *));
 
-@theme {
+/* inline: utilities use hsl(var(--token)) where they are applied, so a block can re-scope the
+   tokens (the game's always-dark menus use `dark` on their controls). Plain @theme would resolve
+   them once on :root, and a nested .dark would change nothing. */
+@theme inline {
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
   --color-ring: hsl(var(--ring));
@@ -142,13 +145,13 @@
    the backdrop each letter is read against (the technique used for subtitles and maps).
    Controls (buttons, fields) have their own solid backgrounds. */
 .legible-over-media :where(label > span, p) {
-  color: var(--color-foreground);
+  color: hsl(var(--foreground));
   text-shadow:
-    0 0 1px var(--color-background),
-    0 0 1px var(--color-background),
-    0 0 2px var(--color-background),
-    0 0 4px var(--color-background),
-    0 0 8px var(--color-background);
+    0 0 1px hsl(var(--background)),
+    0 0 1px hsl(var(--background)),
+    0 0 2px hsl(var(--background)),
+    0 0 4px hsl(var(--background)),
+    0 0 8px hsl(var(--background));
 }
 
 /* View transitions (React <ViewTransition>, run on navigation; see RouteTransition, ToolTitle).

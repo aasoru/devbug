@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { test, expect, TOOLS } from './fixtures';
+import { test, expect, GAME_LOAD, PAGES } from './fixtures';
 import { makePng } from './png';
 
 // WCAG 2.2 level AA, checked by axe-core (CLAUDE.md, "Usability & accessibility"). axe catches
@@ -19,7 +19,7 @@ for (const scheme of ['light', 'dark']) {
   test.describe(`Accessibility, ${scheme} theme`, () => {
     test.beforeEach(({ page }) => page.emulateMedia({ colorScheme: scheme }));
 
-    for (const path of ['/', ...TOOLS.map((t) => t.path)]) {
+    for (const path of ['/', ...PAGES.map((t) => t.path)]) {
       test(`${path} as it opens`, async ({ page }) => {
         await page.goto(path);
         await expectAccessible(page, path);
@@ -86,6 +86,29 @@ for (const scheme of ['light', 'dark']) {
       await expectAccessible(page, 'mosaic full screen with the controls sheet open');
     });
 
+    test('sky raid in use: hangar, settings, playing, paused, full screen', async ({ page }) => {
+      await page.goto('/sky-raid');
+      await expect(page.getByRole('application', { name: /Sky Raid/ }).locator('canvas')).toBeVisible(GAME_LOAD);
+      await page.getByRole('button', { name: 'Hangar' }).click();
+      await page.getByRole('button', { name: 'Buy · 300' }).click(); // a status line to check too
+      await expectAccessible(page, 'sky raid hangar');
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Settings' }).click();
+      await expectAccessible(page, 'sky raid settings');
+      await page.getByRole('switch', { name: 'Auto fire' }).click(); // so the HUD shows its hint
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Start' }).click();
+      await expectAccessible(page, 'sky raid playing');
+      await page.keyboard.press('p');
+      await expectAccessible(page, 'sky raid paused');
+      await page.getByRole('button', { name: 'Settings' }).click();
+      await page.getByRole('switch', { name: 'Full screen' }).click();
+      await expect(page.getByRole('switch', { name: 'Full screen' })).toHaveAttribute('aria-checked', 'true');
+      await expectAccessible(page, 'sky raid full screen settings');
+      await page.getByRole('button', { name: 'Back' }).click();
+      await expectAccessible(page, 'sky raid full screen');
+    });
+
     test('phone: the menu open', async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 700 });
       await page.goto('/base64');
@@ -122,7 +145,7 @@ test.describe('Keyboard', () => {
   });
 
   test('every control shows where the focus is', async ({ page }) => {
-    for (const path of ['/', ...TOOLS.map((t) => t.path)]) {
+    for (const path of ['/', ...PAGES.map((t) => t.path)]) {
       await page.goto(path);
       for (let i = 0; i < 40; i++) {
         await page.keyboard.press('Tab');

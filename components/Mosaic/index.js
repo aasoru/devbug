@@ -6,7 +6,7 @@ import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { layoutMosaic } from './layout';
 import { DEFAULT_OPTIONS, gapPx } from './options';
 import { useFrameSize } from './hooks/useFrameSize';
-import { useFullscreen } from './hooks/useFullscreen';
+import { useFullscreen } from '@/hooks/useFullscreen';
 import { useLocalFiles } from './hooks/useLocalFiles';
 import { useMemes } from './hooks/useMemes';
 import { useVideoPlayback } from './hooks/useVideoPlayback';

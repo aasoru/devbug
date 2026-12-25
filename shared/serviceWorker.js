@@ -10,6 +10,9 @@ export function serviceWorker() {
   const STORED_FIRST = /^\/(_next\/static\/|icons\/|icon\.svg|apple-icon\.png|manifest\.webmanifest|favicon\.ico)/;
   // Assets a stored page needs to work offline: scripts, styles, icons it links to.
   const ASSET = /(?:src|href)="(\/[^"]+?\.(?:js|css|svg|png|ico|webmanifest)(?:\?[^"]*)?)"/g;
+  // Chunks a script loads later (dynamic imports, e.g. a game's 3D engine): its code names them
+  // as "static/chunks/<name>.js".
+  const LAZY_CHUNK = /static\/chunks\/[\w.~-]+\.js/g;
 
   const store = async (cache, path) => {
     try {
@@ -33,7 +36,21 @@ export function serviceWorker() {
         if (!page?.ok) continue;
         for (const [, asset] of (await page.text()).matchAll(ASSET)) assets.add(asset.replaceAll('&amp;', '&'));
       }
-      await Promise.all([...assets].map((asset) => store(cache, asset)));
+      // Every linked asset, then — following the scripts — every chunk they load later, so a
+      // page works offline even where it loads code on demand. Each file once.
+      const seen = new Set(assets);
+      let batch = [...assets];
+      while (batch.length) {
+        const responses = await Promise.all(batch.map((asset) => store(cache, asset)));
+        batch = [];
+        for (const response of responses) {
+          if (!response?.ok || !response.url.endsWith('.js')) continue;
+          for (const [chunk] of (await response.text()).matchAll(LAZY_CHUNK)) {
+            const path = `/_next/${chunk}`;
+            if (!seen.has(path)) { seen.add(path); batch.push(path); }
+          }
+        }
+      }
     })());
   });
 

@@ -19,6 +19,11 @@ export const test = base.extend({
 
 export { expect };
 
+// How long a game may take to show its canvas the first time: its 3D code (three.js) loads on
+// demand, then WebGL starts, which on a busy machine running tests in parallel can take longer
+// than an expectation's usual 5 s.
+export const GAME_LOAD = { timeout: 15_000 };
+
 // What the user should see for each tool, written out here on purpose (not read from
 // shared/tools.js): a typo in the app's list must fail these tests, not pass them.
 export const TOOLS = [
@@ -30,3 +35,12 @@ export const TOOLS = [
   { path: '/base64', title: 'Base64 Encoder / Decoder', sidebar: 'Base64', card: 'Encode and decode Base64 with full UTF-8 support.' },
   { path: '/mosaic', title: 'Mosaic', sidebar: 'Mosaic', card: 'Fit images of any size into a frame without cropping, with the least empty space.' },
 ];
+
+// Games: a section of their own in the menu and the home.
+export const GAMES = [
+  { path: '/sky-raid', title: 'Sky Raid', sidebar: 'Sky Raid', card: 'A tiny 3D shoot ’em up: fly, dodge and shoot down what comes.' },
+];
+
+// Every page reachable from the menu and the home: tools, then games.
+export const PAGES = [...TOOLS, ...GAMES];
+
