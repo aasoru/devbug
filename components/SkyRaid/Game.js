@@ -117,7 +117,7 @@ export default function Game() {
         panelButtonRef={panels.buttonRef}
       />
       {DebugTools && (
-        <DebugTools game={game} cheatsRef={cheats} changeProgress={changeProgress} open={panels.panel === 'debug'} onClose={panels.close} />
+        <DebugTools game={game} cheatsRef={cheats} changeProgress={changeProgress} wide={wide} open={panels.panel === 'debug'} onClose={panels.close} />
       )}
     </div>
   );

@@ -1,15 +1,21 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { twMerge } from 'tailwind-merge';
 
 import { snapshot } from './cheats';
 
 const EVERY = 500; // ms between updates: enough to read, no load on the game
 
+// Where the stats go, clear of the readouts (Readouts.js): in a tall frame top left, under the
+// score (the powers take the bottom left); in a wide one at the foot of the left column (score,
+// level and powers take its top).
+const PLACE = { tall: 'left-2 top-20', wide: 'bottom-2 left-2' };
+
 // Debug: frames per second (the page's, from requestAnimationFrame), how many of everything there
-// is, and the game's state, top left under the score. Read from the game on a timer, not every
-// frame: it must not slow down what it measures.
-export function DebugStats({ game }) {
+// is, and the game's state. Read from the game on a timer, not every frame: it must not slow down
+// what it measures.
+export function DebugStats({ game, wide }) {
   const [stats, setStats] = useState(null);
 
   useEffect(() => {
@@ -33,7 +39,7 @@ export function DebugStats({ game }) {
 
   if (!stats) return null;
   return (
-    <pre data-testid="sky-raid-debug-stats" className="pointer-events-none absolute left-2 top-20 rounded bg-black/60 px-2 py-1 font-mono text-xs leading-tight text-lime-300">
+    <pre data-testid="sky-raid-debug-stats" className={twMerge('pointer-events-none absolute rounded bg-black/60 px-2 py-1 font-mono text-xs leading-tight text-lime-300', wide ? PLACE.wide : PLACE.tall)}>
       {[
         `fps ${stats.fps}`,
         `level ${stats.level} · ${stats.stage} ${stats.stageTime.toFixed(1)} s`,
