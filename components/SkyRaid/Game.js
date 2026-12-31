@@ -110,7 +110,7 @@ export default function Game() {
         earned={flow.earned}
         startLevel={flow.startLevel}
         hud={hud}
-        best={best}
+        best={best[settings.difficulty]}
         expanded={screen.expanded}
         wide={wide}
         actions={actions}

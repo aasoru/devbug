@@ -47,6 +47,8 @@ export function Hud({ t, phase, panel, settings, progress, earned, startLevel, h
       reached={progress.reached}
       startLevel={startLevel}
       onStartLevel={(level) => actions.changeSettings({ startLevel: level })}
+      difficulty={settings.difficulty}
+      onDifficulty={(difficulty) => actions.changeSettings({ difficulty })}
       onStart={actions.start}
       onOpenHangar={actions.openHangar}
       onOpenSettings={actions.openSettings}
@@ -80,7 +82,7 @@ export function Hud({ t, phase, panel, settings, progress, earned, startLevel, h
       won={won}
       score={score}
       best={best}
-      reached={`${won ? t('campaignDone', LEVEL_COUNT) : t('level', level)} · ${clock(seconds)}`}
+      reached={`${t('difficultyName', settings.difficulty)} · ${won ? t('campaignDone', LEVEL_COUNT) : t('level', level)} · ${clock(seconds)}`}
       onStart={actions.start}
       onQuit={actions.quit}
     />

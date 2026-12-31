@@ -7,6 +7,7 @@
 // waves come in from the sides along a curve (paths.js), as many ships as the waves they took the
 // place of, so a level is no longer nor worth more for it.
 
+import { BASE, DIFFICULTIES } from './difficulty';
 import { schedule } from './waves';
 
 export const LULL = 2.5; // s without new enemies when a level starts
@@ -157,6 +158,8 @@ export const LEVELS = [
 
 export const LEVEL_COUNT = LEVELS.length;
 
-// Every ship level `level` sends, in order (see schedule in waves.js), worked out once.
-const TIMETABLES = LEVELS.map(schedule);
-export const levelWaves = (level) => TIMETABLES[level - 1];
+// Every ship level `level` sends in a difficulty, in order (see schedule in waves.js), worked out once.
+const TIMETABLES = Object.fromEntries(
+  Object.entries(DIFFICULTIES).map(([name, { speed }]) => [name, LEVELS.map((script) => schedule(script, speed))]),
+);
+export const levelWaves = (level, difficulty = BASE) => TIMETABLES[difficulty][level - 1];

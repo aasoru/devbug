@@ -138,15 +138,27 @@ export function makeGun(spec, mounts) {
   return gun;
 }
 
-// Counts down each of the boss's guns by dt, starts those that are due and keeps going those
-// that last. Its shots go into game.enemyShots, launched ships into game.enemies, and what's worth
+// How long one attack of a gun lasts: a beam's warning and fire, a spiral, a burst. 0 for the rest.
+const attackLasts = ({ warn = 0, lasts = 0, burst = 0, gap = 0 }) => warn + lasts + burst * gap;
+
+// s from one attack of a gun to the next, firing `often` times as often: the rest between them
+// shrinks, never the attack (a laser would start again before it ended, and its warning is what
+// makes it fair). Launched ships keep their own time: more of them would be more points and credits.
+export function interval(gun, often) {
+  if (gun.type === 'launch') return gun.every;
+  const busy = Math.min(attackLasts(gun), gun.every);
+  return busy + (gun.every - busy) / often;
+}
+
+// Counts down each of the boss's guns by dt, starts those that are due (`often` times as often as
+// they're written) and keeps going those that last. Its shots go into game.enemyShots, launched ships into game.enemies, and what's worth
 // a sound (a beam charging, firing) into game.events.
-export function fireGuns(boss, game, dt) {
+export function fireGuns(boss, game, dt, often = 1) {
   for (const gun of boss.guns) {
     const pattern = PATTERNS[gun.type];
     gun.in -= dt;
     if (gun.in <= 0) {
-      gun.in += gun.every;
+      gun.in += interval(gun, often);
       pattern.start(gun, boss, game);
     }
     pattern.step?.(gun, boss, game, dt);

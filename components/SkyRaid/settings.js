@@ -2,6 +2,7 @@
 // stored copy is read back. Anything missing or broken in it falls back to the default, so an old
 // or hand-edited copy can never break the game.
 
+import { DEFAULT_DIFFICULTY, DIFFICULTIES } from './difficulty';
 import { LANGUAGES } from './i18n';
 import { LEVEL_COUNT } from './levels';
 
@@ -18,7 +19,7 @@ export function defaultLanguage(preferred = []) {
 
 // stored: the JSON kept from an earlier visit (or null); preferred: navigator.languages.
 export function readSettings(stored, preferred) {
-  const defaults = { language: defaultLanguage(preferred), autoFire: true, sound: true, startLevel: 1 };
+  const defaults = { language: defaultLanguage(preferred), autoFire: true, sound: true, startLevel: 1, difficulty: DEFAULT_DIFFICULTY };
   let saved;
   try {
     saved = JSON.parse(stored);
@@ -33,5 +34,6 @@ export function readSettings(stored, preferred) {
     startLevel: Number.isInteger(saved.startLevel) && saved.startLevel >= 1 && saved.startLevel <= LEVEL_COUNT
       ? saved.startLevel
       : defaults.startLevel,
+    difficulty: Object.hasOwn(DIFFICULTIES, saved.difficulty) ? saved.difficulty : defaults.difficulty,
   };
 }

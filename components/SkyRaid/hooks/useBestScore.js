@@ -5,14 +5,16 @@ import { useState } from 'react';
 import { BEST_KEY, readBest } from '../bestScore';
 import { loadStored, saveStored } from '../storage';
 
-// The best score in this browser, kept across reloads. Read once on mount (the game only renders
-// in the browser); `record(score)` keeps a game's score if it beats it.
+// The best score in each difficulty in this browser, kept across reloads. Read once on mount (the
+// game only renders in the browser); `record(score, difficulty)` keeps a game's score if it beats
+// that difficulty's.
 export function useBestScore() {
   const [best, setBest] = useState(() => readBest(loadStored(BEST_KEY)));
-  const record = (score) => {
-    if (score <= best) return;
-    setBest(score);
-    saveStored(BEST_KEY, score);
+  const record = (score, difficulty) => {
+    if (score <= best[difficulty]) return;
+    const next = { ...best, [difficulty]: score };
+    setBest(next);
+    saveStored(BEST_KEY, next);
   };
   return [best, record];
 }

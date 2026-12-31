@@ -32,13 +32,14 @@ describe('Sky Raid settings', () => {
   });
 
   it('reads back what was saved; anything missing or broken takes its default', () => {
-    expect(readSettings(null, ['es'])).toEqual({ language: 'es', autoFire: true, sound: true, startLevel: 1 });
-    expect(readSettings('{"language":"en","autoFire":false,"sound":false,"startLevel":3}', ['es'])).toEqual({ language: 'en', autoFire: false, sound: false, startLevel: 3 });
+    expect(readSettings(null, ['es'])).toEqual({ language: 'es', autoFire: true, sound: true, startLevel: 1, difficulty: 'normal' });
+    expect(readSettings('{"language":"en","autoFire":false,"sound":false,"startLevel":3,"difficulty":"hard"}', ['es'])).toEqual({ language: 'en', autoFire: false, sound: false, startLevel: 3, difficulty: 'hard' });
+    for (const odd of ['"toString"', '"insane"', '2']) expect(readSettings(`{"difficulty":${odd}}`, ['en']).difficulty).toBe('normal');
     expect(readSettings('{"startLevel":99}', ['en']).startLevel).toBe(1); // no such level
     expect(readSettings('{"startLevel":2.5}', ['en']).startLevel).toBe(1);
-    expect(readSettings('{"language":"xx","autoFire":"no"}', ['en'])).toEqual({ language: 'en', autoFire: true, sound: true, startLevel: 1 });
-    expect(readSettings('not json', ['en'])).toEqual({ language: 'en', autoFire: true, sound: true, startLevel: 1 });
-    expect(readSettings('42', ['en'])).toEqual({ language: 'en', autoFire: true, sound: true, startLevel: 1 });
+    expect(readSettings('{"language":"xx","autoFire":"no"}', ['en'])).toEqual({ language: 'en', autoFire: true, sound: true, startLevel: 1, difficulty: 'normal' });
+    expect(readSettings('not json', ['en'])).toEqual({ language: 'en', autoFire: true, sound: true, startLevel: 1, difficulty: 'normal' });
+    expect(readSettings('42', ['en'])).toEqual({ language: 'en', autoFire: true, sound: true, startLevel: 1, difficulty: 'normal' });
   });
 });
 
@@ -93,13 +94,14 @@ describe('Sky Raid keys', () => {
 });
 
 describe('Sky Raid best score', () => {
-  it('reads back a stored record', () => {
-    expect(readBest('1250')).toBe(1250);
+  it('reads back each difficulty’s record; one from before there were difficulties was made in the easy one', () => {
+    expect(readBest('{"easy":300,"normal":1250,"hard":20}')).toEqual({ easy: 300, normal: 1250, hard: 20 });
+    expect(readBest('1250')).toEqual({ easy: 1250, normal: 0, hard: 0 });
   });
 
   it('counts anything else as no record yet', () => {
-    for (const stored of [null, '', 'not json', '-5', '0', '12.5', '"300"', '{"best":300}', '1e400']) {
-      expect(readBest(stored)).toBe(0);
+    for (const stored of [null, '', 'not json', '-5', '0', '12.5', '"300"', '{"best":300}', '1e400', '[7]', '{"easy":-5,"normal":"300","hard":null}']) {
+      expect(readBest(stored)).toEqual({ easy: 0, normal: 0, hard: 0 });
     }
   });
 });

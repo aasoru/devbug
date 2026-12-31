@@ -177,6 +177,17 @@ test.describe('Sky Raid', () => {
     await expect(page.getByTestId('sky-raid-level')).toHaveText(/Level 2 · 0:0[3-9]/, { timeout: 10_000 });
   });
 
+  test('the difficulty is picked on the start screen, remembered, and played', async ({ page }) => {
+    await open(page);
+    const difficulty = page.getByRole('combobox', { name: 'Difficulty' });
+    await expect(difficulty).toHaveValue('normal');
+    await difficulty.selectOption('hard');
+    await reload(page);
+    await expect(difficulty).toHaveValue('hard');
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect(page.getByTestId('sky-raid-level')).toHaveText(/Level 1 · 0:0[1-9]/);
+  });
+
   test('the hangar sells upgrades for credits, says what happened, and remembers them', async ({ page }) => {
     await open(page);
     await page.evaluate(() => localStorage.setItem('sky-raid:progress', JSON.stringify({ credits: 1000, reached: 1, upgrades: {} })));
@@ -232,6 +243,9 @@ test.describe('Sky Raid', () => {
     await expect(page.getByTestId('sky-raid-best')).toHaveCount(0); // no record yet, nothing to show
     await page.evaluate(() => localStorage.setItem('sky-raid:best', '1250'));
     await reload(page);
+    // A record from before there were difficulties was made in what is now the easy one.
+    await expect(page.getByTestId('sky-raid-best')).toHaveCount(0);
+    await page.getByRole('combobox', { name: 'Difficulty' }).selectOption('easy');
     await expect(page.getByTestId('sky-raid-best')).toHaveText('Best 1250');
     await page.evaluate(() => localStorage.setItem('sky-raid:best', 'oops'));
     await reload(page);

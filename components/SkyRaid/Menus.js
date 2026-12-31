@@ -2,18 +2,21 @@ import Link from 'next/link';
 
 import { Button, buttonClassName } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
+import { DIFFICULTIES } from './difficulty';
 
 // The panels over the playfield when it isn't being played: the start screen, the pause, a
 // cleared level and the end of a game. `settingsRef` and `hangarRef` go on the buttons that open
-// those panels, so focus comes back to them when they close. The level picker takes the dark theme's colours, like the settings' controls
-// (the panel is dark whatever the site's theme).
+// those panels, so focus comes back to them when they close. The start screen's pickers take the
+// dark theme's colours, like the settings' controls (the panel is dark whatever the site's theme).
 
 const Title = ({ children }) => <h2 className="text-2xl font-bold">{children}</h2>;
 const Actions = ({ children }) => <div className="flex w-48 flex-col gap-2">{children}</div>;
 
-// reached: the furthest level unlocked (the picker offers those); credits: the player's, if any.
-export function StartMenu({ t, autoFire, best, credits, reached, startLevel, onStartLevel, onStart, onOpenHangar, onOpenSettings, hangarRef, settingsRef }) {
+// reached: the furthest level unlocked (the picker offers those); credits: the player's, if any;
+// best: the record in the difficulty picked.
+export function StartMenu({ t, autoFire, best, credits, reached, startLevel, onStartLevel, difficulty, onDifficulty, onStart, onOpenHangar, onOpenSettings, hangarRef, settingsRef }) {
   const levels = Array.from({ length: reached }, (_, i) => ({ value: String(i + 1), label: t('level', i + 1) }));
+  const difficulties = Object.keys(DIFFICULTIES).map((value) => ({ value, label: t('difficultyName', value) }));
   return (
     <>
       <Title>Sky Raid</Title>
@@ -25,10 +28,12 @@ export function StartMenu({ t, autoFire, best, credits, reached, startLevel, onS
           {credits > 0 && <span data-testid="sky-raid-credits">{t('credits', credits)}</span>}
         </p>
       )}
+      {/* Side by side: the screen is no taller for the second one (a phone held sideways is short). */}
+      <div className="dark grid w-64 grid-cols-2 gap-2 text-left text-foreground">
+        <Select label={t('startLevel')} value={String(startLevel)} onChange={(value) => onStartLevel(Number(value))} options={levels} />
+        <Select label={t('difficulty')} value={difficulty} onChange={onDifficulty} options={difficulties} />
+      </div>
       <Actions>
-        <div className="dark mb-1 text-left text-foreground">
-          <Select label={t('startLevel')} value={String(startLevel)} onChange={(value) => onStartLevel(Number(value))} options={levels} />
-        </div>
         <Button variant="secondary" onClick={onStart}>{t('start')}</Button>
         <Button variant="secondary" ref={hangarRef} onClick={onOpenHangar}>{t('hangar')}</Button>
         <Button variant="secondary" ref={settingsRef} onClick={onOpenSettings}>{t('settings')}</Button>
@@ -71,7 +76,8 @@ export function LevelCleared({ t, level, earned, credits, onNext, onOpenHangar, 
   );
 }
 
-// won: whether it ended by beating the last level; reached: how far it got ("Level 3 · 2:14").
+// won: whether it ended by beating the last level; reached: how far it got, and in which
+// difficulty ("Normal · Level 3 · 2:14"); best: the record in it.
 export function GameOver({ t, won, score, best, reached, onStart, onQuit }) {
   return (
     <>

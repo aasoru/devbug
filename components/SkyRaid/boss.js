@@ -77,10 +77,10 @@ export function moveBoss(boss, dt, halfW) {
   boss.vx = reach * boss.sweep * Math.cos(boss.age * boss.sweep); // so the scene can bank it into the slide
 }
 
-// Fires the boss's guns by dt (into the game's shots, enemies and events). Nothing while it's
-// still on its way down.
-export function bossFire(boss, game, dt) {
-  if (!boss.entering) fireGuns(boss, game, dt);
+// Fires the boss's guns by dt (into the game's shots, enemies and events), `often` times as often
+// as they're written (difficulty.js). Nothing while it's still on its way down.
+export function bossFire(boss, game, dt, often = 1) {
+  if (!boss.entering) fireGuns(boss, game, dt, often);
 }
 
 // Whether a standing turret lies straight ahead of a shot (radius r) coming up from below.

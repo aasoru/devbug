@@ -56,22 +56,24 @@ export const FORMATIONS = {
 };
 
 // A side entry's ships: one behind another on the same path (one object, shared), starting where it does.
-function train(wave, speed) {
+function train(wave, speed, pace) {
   const path = makePath(wave.path, wave);
   const [x, y] = path.points[0];
   const gap = wave.gap ?? TRAIN_GAP;
-  return Array.from({ length: wave.count }, (_, i) => ({ at: wave.at + (i * gap) / speed, type: wave.type, x, y, speed, path }));
+  return Array.from({ length: wave.count }, (_, i) => ({ at: wave.at + (i * gap) / (speed * pace), type: wave.type, x, y, speed, path }));
 }
 
 // A level's script → every ship it sends, { at, type, x, y, speed, path }, in the order they come
-// in: a wave from the top brings its ships in just above the field (path null).
-export function schedule(script) {
+// in: a wave from the top brings its ships in just above the field (path null). pace: how much
+// faster than `speed` they'll be flown (difficulty.js): the waves come when the script says all
+// the same, but the ships in one come closer together in time, so they keep their distances.
+export function schedule(script, pace = 1) {
   return script
     .flatMap((wave) => {
       const speed = cruise(wave.type);
-      if (wave.path) return train(wave, speed);
+      if (wave.path) return train(wave, speed, pace);
       return FORMATIONS[wave.formation](wave).map(({ dx, back, type = wave.type }) => ({
-        at: wave.at + back / speed,
+        at: wave.at + back / (speed * pace),
         type,
         x: (wave.x ?? 0) + dx,
         y: HALF_H + ENEMY_TYPES[type].radius,

@@ -11,6 +11,7 @@
 import { bossFire, makeBoss, moveBoss, ramBoss, shootBoss, touchingBoss, turretsDown } from './boss';
 import { beamOn } from './bossWeapons';
 import { absorb, MAX_HEALTH, RAM_HITS, worst } from './damage';
+import { BASE, DIFFICULTIES } from './difficulty';
 import { enemyAt, enemyFire, ENEMY_TYPES, HIT_FLASH, moveEnemy } from './enemies';
 import { HALF_H, HALF_W } from './field';
 import { LEVEL_COUNT, levelWaves, LULL } from './levels';
@@ -64,14 +65,15 @@ export function makeRandom(seed) {
 export const BASE_PLANE = { maxHealth: MAX_HEALTH, fireRate: 1, shieldEachLevel: false };
 
 // level: the level to start at (the start screen lets the player pick one). plane: what the
-// hangar's upgrades make of it (BASE_PLANE without any). cheats: debug
-// settings, in development only (debug/cheats.js): whether the waves come, invulnerability, game
-// speed. A real game has none.
-export function createGame(seed = Date.now(), { level = 1, plane = BASE_PLANE, cheats = null } = {}) {
+// hangar's upgrades make of it (BASE_PLANE without any). difficulty: one of DIFFICULTIES, for the
+// whole game. cheats: debug settings, in development only (debug/cheats.js): whether the waves
+// come, invulnerability, game speed. A real game has none.
+export function createGame(seed = Date.now(), { level = 1, plane = BASE_PLANE, difficulty = BASE, cheats = null } = {}) {
   return {
     seed,
     cheats,
     plane,
+    difficulty,
     random: makeRandom(seed),
     time: 0,
     startLevel: level,
@@ -80,7 +82,7 @@ export function createGame(seed = Date.now(), { level = 1, plane = BASE_PLANE, c
     // 'won' after the last level's
     stage: 'wave',
     stageTime: 0, // s into the stage
-    waves: levelWaves(level), // every ship the level sends, in order: { at, type, x, y, speed, path }
+    waves: levelWaves(level, difficulty), // every ship the level sends, in order: { at, type, x, y, speed, path }
     nextWave: 0, // the first of them still to come
     boss: null, // see makeBoss in boss.js
     over: false,
@@ -221,7 +223,7 @@ export function startLevel(game, level) {
   game.level = level;
   game.stage = 'wave';
   game.stageTime = 0;
-  game.waves = levelWaves(level);
+  game.waves = levelWaves(level, game.difficulty);
   game.nextWave = 0;
   game.cleared = false;
   if (game.plane.shieldEachLevel) game.power.shield = true;
@@ -281,7 +283,7 @@ function hitPlayer(game) {
   const { player } = game;
   const shot = game.enemyShots.find((s) => touching(s, RULES.shotRadius, player, RULES.playerRadius));
   const enemy = game.enemies.find((e) => !e.down && touching(e, ENEMY_TYPES[e.type].radius, player, RULES.playerRadius));
-  const rammed = game.boss && touchingBoss(game.boss, player, RULES.playerRadius); // it's none the worse
+  const rammed = game.boss && touchingBoss(game.boss, player, RULES.playerRadius);
   const beam = game.boss && beamOn(game.boss, player, RULES.playerRadius);
   if (!shot && !enemy && !rammed && !beam) return;
   if (shot) shot.spent = true;
@@ -310,6 +312,7 @@ export function stepGame(game, input = {}, rawDt = 0) {
   if (game.over) return game;
   const dt = Math.min(rawDt, RULES.maxStep);
   const { random, player } = game;
+  const pace = DIFFICULTIES[game.difficulty];
   game.time += dt;
   game.invulnerable = Math.max(0, game.invulnerable - dt);
   for (const blast of game.blasts) blast.age += dt;
@@ -345,17 +348,17 @@ export function stepGame(game, input = {}, rawDt = 0) {
     pickup.age += dt;
   }
   for (const shot of game.enemyShots) {
-    shot.x += shot.vx * dt;
-    shot.y += shot.vy * dt;
+    shot.x += shot.vx * dt * pace.speed;
+    shot.y += shot.vy * dt * pace.speed;
   }
   for (const enemy of game.enemies) {
-    moveEnemy(enemy, player, dt);
-    const shot = enemyFire(enemy, player, dt, random, HALF_W, HALF_H);
+    moveEnemy(enemy, player, dt * pace.speed); // the same moves, only faster: every curve keeps its shape
+    const shot = enemyFire(enemy, player, dt * pace.fire, random, HALF_W, HALF_H);
     if (shot) game.enemyShots.push(shot);
   }
   if (game.boss) {
-    moveBoss(game.boss, dt, HALF_W);
-    bossFire(game.boss, game, dt);
+    moveBoss(game.boss, dt * pace.speed, HALF_W);
+    bossFire(game.boss, game, dt, pace.fire);
   }
 
   // Shots against enemies: the shot goes, and the enemy loses a point of toughness (hurtEnemy);

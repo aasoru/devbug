@@ -10,7 +10,7 @@ import { useCampaign } from './useCampaign';
 // Behind the start menu, a fresh game at the level a game would start at, with the plane the
 // hangar's upgrades make: the HUD and the sky show that level, and the scene's reports agree with
 // them. cheats: the debug settings, if any (a fixed seed plays the same game every time).
-const fresh = (level, plane, cheats = null) => createGame(cheats?.seed ?? Date.now(), { level, plane, cheats });
+const fresh = (level, difficulty, plane, cheats = null) => createGame(cheats?.seed ?? Date.now(), { level, difficulty, plane, cheats });
 const newHud = (level, plane) => ({
   score: 0, health: plane.maxHealth, maxHealth: plane.maxHealth, powers: { ...noPowers(), shield: plane.shieldEachLevel }, seconds: 0, level,
   stage: 'wave', stageSeconds: 0, boss: { hp: 0, max: 0, kind: null }, won: false,
@@ -33,7 +33,7 @@ export function useGameFlow({ frameRef, settings, updateSettings, progress, chan
   const [phase, setPhase] = useState('menu');
   const plane = planeFor(progress.upgrades);
   const startLevel = Math.min(settings.startLevel, progress.reached); // only levels reached
-  const [firstGame] = useState(() => fresh(startLevel, plane)); // made once, not on every render
+  const [firstGame] = useState(() => fresh(startLevel, settings.difficulty, plane)); // made once, not on every render
   const game = useRef(firstGame);
   const [hud, setHud] = useState(() => newHud(startLevel, plane));
   const campaign = useCampaign(game, setHud, changeProgress);
@@ -45,9 +45,10 @@ export function useGameFlow({ frameRef, settings, updateSettings, progress, chan
     frameRef.current?.focus();
     sound.unlock(); // a click or key press: the browser lets the game make sound from now on
   };
-  // A new game at `level` (or an empty field behind the start menu), with the plane as upgraded.
-  const reset = (level = startLevel) => {
-    game.current = fresh(level, plane, cheats.current);
+  // A new game at `level` in `difficulty` (or an empty field behind the start menu), with the
+  // plane as upgraded.
+  const reset = ({ level = startLevel, difficulty = settings.difficulty } = {}) => {
+    game.current = fresh(level, difficulty, plane, cheats.current);
     campaign.newGame();
     setHud(newHud(level, plane));
   };
@@ -64,7 +65,8 @@ export function useGameFlow({ frameRef, settings, updateSettings, progress, chan
   const changeSettings = (change) => {
     updateSettings(change);
     if (change.sound) sound.unlock();
-    if (change.startLevel && phase === 'menu') reset(change.startLevel);
+    // The start screen's pickers: the game waiting behind it is made again with the change.
+    if ((change.startLevel || change.difficulty) && phase === 'menu') reset({ level: change.startLevel, difficulty: change.difficulty });
   };
   const goOn = () => {
     nextLevel(game.current);
@@ -83,7 +85,7 @@ export function useGameFlow({ frameRef, settings, updateSettings, progress, chan
     }
     if (over) {
       setPhase('over');
-      recordBest(shown.score);
+      recordBest(shown.score, game.current.difficulty);
       campaign.bankScore(shown.score);
     }
   };

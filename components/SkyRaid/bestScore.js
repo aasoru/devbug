@@ -1,15 +1,22 @@
-// The best score, as kept between visits. Anything stored that isn't a whole, non-negative number
-// (an old format, a hand edit) counts as no record yet, so it can never break the game.
+// The best score in each difficulty (a hard game's isn't comparable with an easy one's), as kept
+// between visits: { easy, normal, hard }. Anything stored that isn't a whole, non-negative number
+// (a hand edit) counts as no record yet, so it can never break the game.
+
+import { BASE, DIFFICULTIES } from './difficulty';
 
 export const BEST_KEY = 'sky-raid:best';
 
-// stored: the JSON kept from an earlier visit (or null).
+const score = (value) => (Number.isSafeInteger(value) && value > 0 ? value : 0);
+
+// stored: the JSON kept from an earlier visit (or null). Before there were difficulties it was a
+// single number, made in what is now the base one.
 export function readBest(stored) {
-  let best;
+  let saved = null;
   try {
-    best = JSON.parse(stored);
+    saved = JSON.parse(stored);
   } catch {
-    return 0;
+    // Not JSON: no record.
   }
-  return Number.isSafeInteger(best) && best > 0 ? best : 0;
+  const best = typeof saved === 'number' ? { [BASE]: saved } : saved;
+  return Object.fromEntries(Object.keys(DIFFICULTIES).map((name) => [name, score(best?.[name])]));
 }
