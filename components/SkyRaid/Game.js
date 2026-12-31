@@ -6,7 +6,7 @@ import { Canvas } from '@react-three/fiber';
 
 import { useFullscreen } from '@/hooks/useFullscreen';
 import { frameClasses } from '@/components/shooter/frame';
-import { FRAMINGS } from '@/components/shooter/hooks/useFieldCamera';
+import { TILTED } from '@/components/shooter/hooks/useFieldCamera';
 import { useKeyboardControls } from '@/components/shooter/hooks/useKeyboardControls';
 import { usePageHidden } from '@/components/shooter/hooks/usePageHidden';
 import { usePanel } from '@/components/shooter/hooks/usePanel';
@@ -91,7 +91,7 @@ export default function Game() {
       className={frameClasses(screen)}
     >
       {/* The camera's framing follows the frame's shape (useFieldCamera); it starts as a tall one. */}
-      <Canvas camera={{ position: FRAMINGS.tall.position, fov: 45 }} dpr={[1, 2]} frameloop={phase === 'playing' ? 'always' : 'demand'}>
+      <Canvas camera={{ position: TILTED.tall.position, fov: 45 }} dpr={[1, 2]} frameloop={phase === 'playing' ? 'always' : 'demand'}>
         <Scene game={game} playing={phase === 'playing'} level={hud.level} wide={wide} keys={keys} autoFire={settings.autoFire} sound={sound} onChange={flow.onChange} />
         {Hitboxes && <Hitboxes game={game} />}
       </Canvas>

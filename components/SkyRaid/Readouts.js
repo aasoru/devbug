@@ -1,7 +1,7 @@
 import { twMerge } from 'tailwind-merge';
 
+import { clock } from '@/components/shooter/language';
 import { BossBar } from './BossBar';
-import { clock } from './i18n';
 import { HealthBar } from './HealthBar';
 import { PowerBars } from './PowerBars';
 

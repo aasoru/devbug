@@ -2,7 +2,7 @@
 // the game's own, kept small on purpose until the site decides how it does languages.
 // A message is a string, or a function of the values it shows (numbers, plurals).
 
-export const LANGUAGES = { en: 'English', es: 'Español' }; // each name in its own language
+import { translate } from '@/components/shooter/language';
 
 const MESSAGES = {
   en: {
@@ -133,16 +133,7 @@ const MESSAGES = {
   },
 };
 
-// t(key, ...values) for `language`; a key missing there falls back to English.
-export function translator(language) {
-  const messages = MESSAGES[language] ?? MESSAGES.en;
-  return (key, ...values) => {
-    const message = messages[key] ?? MESSAGES.en[key];
-    return typeof message === 'function' ? message(...values) : message;
-  };
-}
-
-// A game time in seconds as m:ss (the same in every language the game speaks).
-export const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+// t(key, ...values) for `language` (shooter/language.js).
+export const translator = (language) => translate(MESSAGES, language);
 
 export const messageKeys = (language) => Object.keys(MESSAGES[language]);

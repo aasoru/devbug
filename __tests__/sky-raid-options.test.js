@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { LANGUAGES, messageKeys, translator } from '@/components/SkyRaid/i18n';
+import { messageKeys, translator } from '@/components/SkyRaid/i18n';
 import { keyAction } from '@/components/SkyRaid/keys';
-import { defaultLanguage, readSettings } from '@/components/SkyRaid/settings';
+import { readSettings } from '@/components/SkyRaid/settings';
+import { defaultLanguage, LANGUAGES } from '@/components/shooter/language';
 import { readBest } from '@/components/SkyRaid/bestScore';
 import { soundFor, SOUNDS } from '@/components/SkyRaid/sounds';
 import { ENEMY_TYPES } from '@/components/SkyRaid/enemies';

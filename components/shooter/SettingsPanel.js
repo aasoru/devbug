@@ -1,14 +1,14 @@
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { LANGUAGES } from './i18n';
+import { LANGUAGES } from './language';
 
 const LANGUAGE_OPTIONS = Object.entries(LANGUAGES).map(([value, label]) => ({ value, label }));
 // Outside the component, so React calls it once, on opening (an inline one would run on every
 // render and pull focus back from the switches).
 const focusFirstControl = (el) => el?.querySelector('select')?.focus();
 
-// The game's settings: language, auto fire, sound and full screen (none of them in the play area,
+// A game's settings: language, auto fire, sound and full screen (none of them in the play area,
 // which is kept for the game). Focus moves into it when it opens (and the game's Esc closes it,
 // like a dialog). The panel over the game is always dark, whatever the
 // site's theme, so its controls take the dark theme's colours (`dark` re-scopes the tokens):

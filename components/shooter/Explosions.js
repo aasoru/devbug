@@ -38,7 +38,7 @@ export function Explosions({ ref, looks, life }) {
   const glow = useGlowTexture();
   const tints = useMemo(() => Object.fromEntries(Object.entries(looks).map(([kind, { color }]) => [kind, new Color(color)])), [looks]);
   const geometries = useMemo(() => ({ fireball: new PlaneGeometry(2, 2), spark: new BoxGeometry(0.12, 0.12, 0.12) }), []);
-  // Per-instance colour from the start, so the shader is built with it once (see EnemyFleet).
+  // Per-instance colour from the start, so the shader is built with it once (see Fleet).
   const colors = useMemo(() => ({ fireball: new Float32Array(MAX_GLOWS * 3), spark: new Float32Array(MAX_SPARKS * 3) }), []);
 
   useImperativeHandle(ref, () => ({

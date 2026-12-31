@@ -7,12 +7,14 @@ import { Color, EdgesGeometry, PlaneGeometry, Shape, ShapeGeometry } from 'three
 import { FIELD } from './field';
 import { Ground } from './Ground';
 import { Space } from './Space';
+import { TERRAINS } from './terrain';
 
 // What lies under and around the playfield: deep space or, every other level, a land scrolling
 // past (terrain.js), the field's edge, and a shade over everything outside it (in a wide full
 // screen the backdrop goes far past the field). Going from space to land or back, the backdrop
 // dims to dark, changes and comes back, rather than cutting: the ships stay in sight throughout.
-// The field's edge takes each level's colour, fading when a level starts.
+// The field's edge takes each level's colour, fading when a level starts. `land`: the index in
+// `terrains` of the land to fly over, or null for space.
 
 const OUTSIDE = { width: 60, height: 40, bottom: -16 }; // wider than any screen at the field's depth
 const EDGES = ['#38bdf8', '#22d3ee', '#fb923c', '#34d399', '#fbbf24', '#e879f9'].map((hex) => new Color(hex)); // per level
@@ -36,7 +38,7 @@ function makeGeometries() {
   };
 }
 
-export function Backdrop({ game, playing, calm, level, land }) {
+export function Backdrop({ game, playing, calm, level, land, terrains = TERRAINS }) {
   const geometries = useMemo(() => makeGeometries(), []);
   const space = useRef(null);
   const ground = useRef(null);
@@ -66,7 +68,7 @@ export function Backdrop({ game, playing, calm, level, land }) {
   return (
     <>
       <Space ref={space} playing={playing} calm={calm} level={level} />
-      <Ground ref={ground} game={game} calm={calm} />
+      <Ground ref={ground} game={game} terrains={terrains} calm={calm} />
       <mesh ref={veil} position={[0, OUTSIDE.bottom + OUTSIDE.height / 2, -0.6]} visible={false}>
         <planeGeometry args={[OUTSIDE.width, OUTSIDE.height]} />
         <meshBasicMaterial color={DARK} transparent opacity={0} depthWrite={false} />

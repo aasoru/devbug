@@ -5,7 +5,7 @@ import { useFrame } from '@react-three/fiber';
 
 import { makeRandom } from './random';
 import { makeLand } from './models/groundModels';
-import { GROUND, GROUND_SPEED, layoutGround, TERRAINS } from './terrain';
+import { GROUND, GROUND_SPEED, layoutGround } from './terrain';
 import { depthScale } from './perspective';
 import { wrap } from './starfield';
 
@@ -17,7 +17,7 @@ import { wrap } from './starfield';
 // speed that keeps the targets still on it, seen from the camera (perspective.js); calm (reduced
 // motion) scrolls it at a quarter of that, and the targets then slide over it. The backdrop
 // says which land to get ready (prepare(index): while it dims, so building it goes unseen) and
-// which to show (show(index), or show(null) for none).
+// which of `terrains` to show (show(index), or show(null) for none).
 
 const Z = -4; // deeper than the stars: the ships fly well above it
 const BOTTOM = -9; // the strip's lowest point, just below what the camera sees at that depth
@@ -38,12 +38,9 @@ function Scenery({ geometry, matrices }) {
   );
 }
 
-// One land (TERRAINS[index]), built when it's first drawn; hidden until the backdrop shows it.
-function Land({ ref, index }) {
-  const { land, pieces } = useMemo(() => {
-    const terrain = TERRAINS[index];
-    return makeLand(terrain, layoutGround(terrain, makeRandom(terrain.seed)));
-  }, [index]);
+// One land, built when it's first drawn; hidden until the backdrop shows it.
+function Land({ ref, terrain }) {
+  const { land, pieces } = useMemo(() => makeLand(terrain, layoutGround(terrain, makeRandom(terrain.seed))), [terrain]);
   return (
     <group ref={ref} visible={false}>
       <mesh geometry={land}>
@@ -54,7 +51,7 @@ function Land({ ref, index }) {
   );
 }
 
-export function Ground({ ref, game, calm }) {
+export function Ground({ ref, game, terrains, calm }) {
   const [built, setBuilt] = useState([]); // the indexes of the lands built so far
   const strip = useRef(null);
   const asked = useRef(new Set()); // the same, at once: the backdrop asks every frame
@@ -88,7 +85,7 @@ export function Ground({ ref, game, calm }) {
   return (
     <group ref={strip} position={[0, BOTTOM, Z]}>
       {built.map((index) => (
-        <Land key={TERRAINS[index].name} index={index} ref={(group) => { lands.current[index] = group; }} />
+        <Land key={terrains[index].name} terrain={terrains[index]} ref={(group) => { lands.current[index] = group; }} />
       ))}
     </group>
   );

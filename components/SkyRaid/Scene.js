@@ -6,20 +6,21 @@ import { ConeGeometry, CylinderGeometry, SphereGeometry } from 'three';
 
 import { Backdrop } from '@/components/shooter/Backdrop';
 import { Explosions } from '@/components/shooter/Explosions';
-import { useFieldCamera } from '@/components/shooter/hooks/useFieldCamera';
+import { TILTED, useFieldCamera } from '@/components/shooter/hooks/useFieldCamera';
 import { usePointerTarget } from '@/components/shooter/hooks/usePointerTarget';
 import { usePrefersReducedMotion } from '@/components/shooter/hooks/usePrefersReducedMotion';
 import { Lighting } from '@/components/shooter/Lighting';
+import { Pickups } from '@/components/shooter/Pickups';
 import { shakeAt } from '@/components/shooter/shake';
 import { placeShots, Swarm } from '@/components/shooter/Swarm';
 import { Beams } from './Beams';
 import { BossShip } from './BossShip';
 import { EnemyFleet } from './EnemyFleet';
-import { Pickups } from './Pickups';
 import { BLAST_LOOKS } from './blastLooks';
 import { blastLife, RULES, stepGame } from './engine';
 import { terrainFor } from './lands';
 import { PlayerShip } from './models/PlayerShip';
+import { makePowerUpModels, POWER_UP_COLORS } from './models/powerUpModels';
 
 const MAX_SHOTS = 128;
 const BOLT = { radius: 0.06, length: 1.3 };
@@ -36,7 +37,7 @@ const input = { x: 0, y: 0, target: null, fire: false };
 // HUD shows them). `level` sets the backdrop: its sky, or its land (terrain.js). `wide`: the frame
 // is wide (useWideFrame), which the camera's framing follows.
 export function Scene({ game, playing, level, wide, keys, autoFire, sound, onChange }) {
-  useFieldCamera(wide);
+  useFieldCamera(wide, TILTED);
   const plane = useRef(null);
   // For the plane's jets, shield bubble and hit effects: s since the shield last broke and since
   // damage last got through (game time: they freeze with the game).
@@ -151,7 +152,7 @@ export function Scene({ game, playing, level, wide, keys, autoFire, sound, onCha
       <EnemyFleet ref={fleet} />
       <BossShip ref={boss} />
       <Beams ref={beams} />
-      <Pickups ref={pickups} />
+      <Pickups ref={pickups} makeModels={makePowerUpModels} colors={POWER_UP_COLORS} />
       <Explosions ref={blasts} looks={BLAST_LOOKS} life={blastLife} />
       <Swarm ref={shots} geometry={shotGeometry} color="#fde047" emissive="#facc15" max={MAX_SHOTS} />
       <Swarm ref={homing} geometry={homingGeometry} color="#5eead4" emissive="#2dd4bf" max={MAX_SHOTS} />
