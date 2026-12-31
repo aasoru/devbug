@@ -1,4 +1,4 @@
-import { test, expect, TOOLS } from './fixtures';
+import { test, expect, GAME_LOAD, TOOLS, UNLISTED } from './fixtures';
 
 // Works without a connection after the first visit (service worker: shared/serviceWorker.js,
 // served by app/sw.js/route.js).
@@ -40,6 +40,19 @@ test.describe('Offline (installed app)', () => {
     const expected = 'console.error: Failed to load resource: net::ERR_INTERNET_DISCONNECTED';
     expect(consoleErrors.filter((e) => e === expected)).toHaveLength(1);
     consoleErrors.splice(consoleErrors.indexOf(expected), 1);
+  });
+
+  test('an unlisted page is not stored for everyone; once opened it works offline, code loaded on demand included', async ({ page, context }) => {
+    await ready(page);
+    for (const { path } of UNLISTED) expect(await page.evaluate(async (p) => Boolean(await caches.match(p)), path)).toBe(false);
+    const canvas = page.getByRole('application', { name: /Sky Raid/ }).locator('canvas');
+    await page.goto('/sky-raid');
+    await expect(canvas).toBeVisible(GAME_LOAD);
+    await context.setOffline(true);
+    await page.reload();
+    await expect(canvas).toBeVisible(GAME_LOAD);
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect(page.getByRole('button', { name: 'Start' })).toBeHidden();
   });
 
   test('online, pages always come from the network (never a stale copy)', async ({ page }) => {

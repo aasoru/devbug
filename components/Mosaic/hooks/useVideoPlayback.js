@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import { unlockOrientation } from '../orientation';
+import { unlockOrientation } from '@/shared/orientation';
 
 const DOUBLE_TAP_MS = 300;
 

@@ -1,4 +1,4 @@
-import { test, expect, TOOLS } from './fixtures';
+import { test, expect, EVERY_PAGE, TOOLS, UNLISTED } from './fixtures';
 
 test.describe('Smoke', () => {
   test('home loads', async ({ page }) => {
@@ -6,7 +6,7 @@ test.describe('Smoke', () => {
     await expect(page.getByRole('heading', { name: 'devbug', level: 1 })).toBeVisible();
   });
 
-  for (const tool of TOOLS) {
+  for (const tool of EVERY_PAGE) {
     test(`${tool.path} loads`, async ({ page }) => {
       await page.goto(tool.path);
       await expect(page.getByRole('heading', { name: tool.title })).toBeVisible();
@@ -22,6 +22,15 @@ test.describe('Navigation', () => {
     const cards = page.locator('main').getByRole('link').filter({ has: page.locator('p.font-semibold') });
     await expect(cards).toHaveCount(TOOLS.length);
     for (const tool of TOOLS) await expect(cards.filter({ hasText: tool.card })).toHaveAttribute('href', tool.path);
+  });
+
+  test('unlisted pages are linked from nowhere and kept out of search engines', async ({ page }) => {
+    for (const { path } of UNLISTED) {
+      await page.goto('/');
+      await expect(page.locator(`a[href="${path}"]`)).toHaveCount(0);
+      await page.goto(path);
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+    }
   });
 
   test('the sidebar marks the current section, and only that one', async ({ page }) => {
@@ -155,7 +164,7 @@ test.describe('Mobile', () => {
 
 test.describe('Privacy', () => {
   // No analytics or third-party scripts: every request must stay on our own origin.
-  for (const tool of [{ path: '/' }, ...TOOLS]) {
+  for (const tool of [{ path: '/' }, ...EVERY_PAGE]) {
     test(`${tool.path} makes no third-party requests`, async ({ page, baseURL }) => {
       const external = [];
       page.on('request', (req) => {
