@@ -122,7 +122,7 @@ describe('Sky Raid', () => {
 
     const heavy = quietGame();
     heavy.enemies.push({ ...enemyAt('heavy', () => 0.5, 0, FIELD.height / 2), y: 2, vy: 0, fireIn: Infinity });
-    heavy.shots.push({ x: 0, y: 1.6, vx: 0, kind: 'twin' });
+    heavy.shots.push({ x: 0, y: 1.6, vx: 0, vy: RULES.shotSpeed, kind: 'twin' });
     stepGame(heavy, {}, 1 / 60);
     expect(types(heavy)).toEqual(['armor']);
 
@@ -144,14 +144,14 @@ describe('Sky Raid', () => {
     game.enemies.push(target);
     expect(target.hp).toBeGreaterThan(1); // more than one shot: a miss isn't a free kill
     for (let left = ENEMY_TYPES.dart.hp - 1; left > 0; left--) {
-      game.shots.push({ x: 0, y: 1.8, vx: 0, kind: 'twin' });
+      game.shots.push({ x: 0, y: 1.8, vx: 0, vy: RULES.shotSpeed, kind: 'twin' });
       stepGame(game, {}, 1 / 60);
       expect(target.hp).toBe(left);
       expect(target.flash).toBeGreaterThan(0);
       expect(game.events).toContainEqual({ type: 'armor' });
       expect(game.score).toBe(0);
     }
-    game.shots.push({ x: 0, y: 1.8, vx: 0, kind: 'twin' });
+    game.shots.push({ x: 0, y: 1.8, vx: 0, vy: RULES.shotSpeed, kind: 'twin' });
     run(game, 0.5);
     expect(game.enemies).toHaveLength(0);
     expect(game.score).toBe(ENEMY_TYPES.dart.points);
@@ -258,7 +258,7 @@ describe('Sky Raid', () => {
     const game = quietGame();
     game.nextShot = Infinity;
     game.enemies.push(lastLegs(1, 2));
-    game.shots.push({ x: 1, y: 1.8, vx: 0, kind: 'twin' });
+    game.shots.push({ x: 1, y: 1.8, vx: 0, vy: RULES.shotSpeed, kind: 'twin' });
     stepGame(game, {}, 1 / 60);
     expect(game.blasts).toEqual([{ x: 1, y: 2, kind: 'dart', age: 0 }]);
     run(game, blastLife('dart'));
@@ -297,7 +297,7 @@ describe('Sky Raid', () => {
     const game = quietGame();
     game.nextShot = Infinity;
     game.enemies.push(lastLegs(0, 2));
-    game.shots.push({ x: 0, y: 0.5, vx: 0, kind: 'twin' });
+    game.shots.push({ x: 0, y: 0.5, vx: 0, vy: RULES.shotSpeed, kind: 'twin' });
     for (let i = 0; i < 10; i++) stepGame(game, {}, 2); // e.g. back from a background tab
     expect(game.score).toBe(ENEMY_TYPES.dart.points);
     expect(game.time).toBeCloseTo(10 * RULES.maxStep, 6);

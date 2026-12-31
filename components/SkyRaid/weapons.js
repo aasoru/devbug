@@ -7,16 +7,21 @@
 //   piercing — a bolt from each gun that hits three times as hard (one downs a dart) and goes on
 //            through every ship in its way (not through a boss), but much more slowly: made for
 //            ships in line, and a miss costs
+//   missiles — slow to reload and slow to fly, but where one strikes it bursts, and every ship
+//            around is hit as hard: made for ships close together, poor against a boss
 
 import { HALF_H, HALF_W } from './field';
 import { steer } from './steering';
 
 // price in credits (0: every plane has it); rate: how often it fires, next to the twin guns;
-// hits: the toughness each of its shots takes off; pierces: whether they go on through a ship.
+// speed: how fast its shots fly, next to theirs; hits: the toughness each of its shots takes off
+// what it strikes; pierces: whether they go on through a ship; blast: what a shot that bursts
+// takes off every other ship within `radius` (world units, to the ship's edge).
 export const WEAPONS = {
-  twin: { price: 0, rate: 1, hits: 1, pierces: false },
-  homing: { price: 800, rate: 0.6, hits: 1, pierces: false },
-  piercing: { price: 1200, rate: 0.3, hits: 3, pierces: true },
+  twin: { price: 0, rate: 1, speed: 1, hits: 1, pierces: false, blast: null },
+  homing: { price: 800, rate: 0.6, speed: 1, hits: 1, pierces: false, blast: null },
+  piercing: { price: 1200, rate: 0.3, speed: 1, hits: 3, pierces: true, blast: null },
+  missiles: { price: 1500, rate: 0.25, speed: 0.7, hits: 3, pierces: false, blast: { radius: 1.6, hits: 3 } },
 };
 export const FIRST_WEAPON = 'twin';
 

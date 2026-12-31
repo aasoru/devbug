@@ -20,6 +20,7 @@ import { PlayerShip } from './models/PlayerShip';
 
 const MAX_SHOTS = 128;
 const BOLT = { radius: 0.06, length: 1.3 };
+const ROCKET = { radius: 0.17, length: 0.75 };
 const MAX_BANK = 0.6; // rad (~35°): how far the plane rolls into a turn at full sideways speed
 
 // Every shot is one instance of a single mesh: one draw, whatever their number, and
@@ -72,6 +73,7 @@ export function Scene({ game, playing, level, wide, keys, autoFire, sound, onCha
   const shots = useRef(null);
   const homing = useRef(null);
   const bolts = useRef(null);
+  const rockets = useRef(null);
   const enemyShots = useRef(null);
   const missiles = useRef(null);
   const pointer = usePointerTarget(playing);
@@ -86,6 +88,8 @@ export function Scene({ game, playing, level, wide, keys, autoFire, sound, onCha
   const homingGeometry = useMemo(() => new ConeGeometry(RULES.shotRadius, RULES.shotRadius * 4, 8), []);
   // Its piercing bolts: long and thin, the tip where the shot is, so it's seen to strike when it does.
   const boltGeometry = useMemo(() => new CylinderGeometry(BOLT.radius, BOLT.radius, BOLT.length, 8).translate(0, -BOLT.length / 2, 0), []);
+  // Its missiles: the biggest of its shots, as they're the ones that burst.
+  const rocketGeometry = useMemo(() => new ConeGeometry(ROCKET.radius, ROCKET.length, 8), []);
 
   useFrame((_, delta) => {
     const g = game.current;
@@ -129,6 +133,7 @@ export function Scene({ game, playing, level, wide, keys, autoFire, sound, onCha
     placeShots(shots.current, g.shots, 'twin');
     placeShots(homing.current, g.shots, 'homing');
     placeShots(bolts.current, g.shots, 'piercing');
+    placeShots(rockets.current, g.shots, 'missiles');
     placeShots(enemyShots.current, g.enemyShots, 'shot');
     placeShots(missiles.current, g.enemyShots, 'missile');
     const spread = Math.ceil(g.power.spread);
@@ -175,6 +180,7 @@ export function Scene({ game, playing, level, wide, keys, autoFire, sound, onCha
       <Swarm ref={shots} geometry={shotGeometry} color="#fde047" emissive="#facc15" max={MAX_SHOTS} />
       <Swarm ref={homing} geometry={homingGeometry} color="#5eead4" emissive="#2dd4bf" max={MAX_SHOTS} />
       <Swarm ref={bolts} geometry={boltGeometry} color="#bfdbfe" emissive="#60a5fa" max={MAX_SHOTS} />
+      <Swarm ref={rockets} geometry={rocketGeometry} color="#d9f99d" emissive="#84cc16" max={MAX_SHOTS} />
       <Swarm ref={enemyShots} geometry={shotGeometry} color="#f472b6" emissive="#db2777" max={MAX_SHOTS} />
       <Swarm ref={missiles} geometry={missileGeometry} color="#fb923c" emissive="#ea580c" max={MAX_SHOTS} />
     </>

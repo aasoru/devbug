@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { bossArrives, createGame, BASE_PLANE, RULES, stepGame } from '@/components/SkyRaid/engine';
-import { enemyAt, moveEnemy } from '@/components/SkyRaid/enemies';
+import { enemyAt, ENEMY_TYPES, moveEnemy } from '@/components/SkyRaid/enemies';
 import { HALF_H } from '@/components/SkyRaid/field';
 import { homeIn, WEAPONS } from '@/components/SkyRaid/weapons';
 
@@ -38,9 +38,68 @@ describe('Sky Raid weapons', () => {
     const pair = [1, 2.4].map((y) => still(0, y));
     plain.enemies.push(...pair);
     plain.nextShot = Infinity;
-    plain.shots.push({ x: 0, y: -1, vx: 0, kind: 'twin' });
+    plain.shots.push({ x: 0, y: -1, vx: 0, vy: RULES.shotSpeed, kind: 'twin' });
     for (let i = 0; i < 60; i++) stepGame(plain, {}, 1 / 60);
     expect(pair.map((ship) => 1e6 - ship.hp)).toEqual([1, 0]);
+  });
+
+  const missileAt = (game, x, y) => {
+    const missile = { x, y, vx: 0, vy: 0, kind: 'missiles', struck: [] };
+    game.shots.push(missile);
+    return missile;
+  };
+
+  it('a missile bursts where it strikes: every ship around is hit once, no further, and it goes', () => {
+    const game = armed('missiles');
+    const { hits, blast } = WEAPONS.missiles;
+    const [struck, beside, far] = [still(0, 1), still(1.5, 1), still(3, 1)];
+    game.enemies.push(beside, struck, far);
+    missileAt(game, 0, 0.6);
+    stepGame(game, {}, 1 / 60);
+    expect([struck, beside, far].map((ship) => 1e6 - ship.hp)).toEqual([hits, blast.hits, 0]);
+    expect(game.shots).toEqual([]);
+    expect(game.blasts.map((b) => b.kind)).toEqual(['burst']);
+  });
+
+  it('ships downed by the same blast each score once, whatever their order, though another missile lands with it', () => {
+    for (const xs of [[0, 0.9, -0.9], [0.9, -0.9, 0]]) {
+      const game = armed('missiles');
+      game.enemies.push(...xs.map((x) => still(x, 1, { hp: 1 })));
+      missileAt(game, 0, 0.6);
+      missileAt(game, 0.1, 0.6);
+      stepGame(game, {}, 1 / 60);
+      expect(game.score).toBe(3 * ENEMY_TYPES.dart.points);
+      expect(game.enemies).toEqual([]);
+      expect(game.shots.length).toBe(1); // nothing left for the second: it flies on
+    }
+  });
+
+  it('a missile that strikes a boss takes off only its own hits, and still bursts among its escort', () => {
+    const game = armed('missiles');
+    bossArrives(game, 'gunship');
+    while (game.boss.entering) stepGame(game, {}, 1 / 60);
+    const { boss } = game;
+    const { hp } = boss;
+    const escort = still(boss.x + 1, boss.y - 1);
+    game.enemies.push(escort);
+    game.enemyShots.length = 0;
+    missileAt(game, boss.x, boss.y);
+    stepGame(game, {}, 1 / 60);
+    expect(hp - boss.hp).toBe(WEAPONS.missiles.hits);
+    expect(1e6 - escort.hp).toBe(WEAPONS.missiles.blast.hits);
+  });
+
+  it('missiles fly slower, and spread fans them out at the same angle', () => {
+    const angleAndSpeed = (weapon) => {
+      const game = armed(weapon);
+      game.power.spread = 10;
+      stepGame(game, { fire: true }, 1 / 60);
+      const side = game.shots.find((s) => s.vx > 0);
+      return [Math.atan2(side.vx, side.vy), Math.hypot(side.vx, side.vy)];
+    };
+    const [[plainAngle, plainSpeed], [angle, speed]] = [angleAndSpeed('twin'), angleAndSpeed('missiles')];
+    expect(angle).toBeCloseTo(plainAngle, 9);
+    expect(speed / plainSpeed).toBeCloseTo(WEAPONS.missiles.speed, 9);
   });
 
   it('on a single ship no weapon beats the twin guns', () => {

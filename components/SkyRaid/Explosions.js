@@ -5,6 +5,7 @@ import { AdditiveBlending, BoxGeometry, Color, Object3D, PlaneGeometry } from 't
 
 import { blastLife } from './engine';
 import { useGlowTexture } from './hooks/useGlowTexture';
+import { WEAPONS } from './weapons';
 
 // Every explosion on screen: a fireball (a soft halo in the enemy's colour around a white-hot
 // core that dies first) that swells and fades, and sparks flying out of it. Two instanced meshes
@@ -15,6 +16,7 @@ import { useGlowTexture } from './hooks/useGlowTexture';
 // Small on purpose, and never a flash that fills the view (WCAG 2.3.1). With reduced motion they
 // are smaller still, fewer sparks fly, and the fireball never peaks bright.
 
+// heat (1 if not given): how bright its fireball starts.
 const LOOK = {
   dart: { color: '#fb923c', size: 0.8, sparks: 8 },
   weaver: { color: '#34d399', size: 0.9, sparks: 8 },
@@ -22,6 +24,9 @@ const LOOK = {
   heavy: { color: '#fbbf24', size: 1.4, sparks: 14 },
   player: { color: '#7dd3fc', size: 1.8, sparks: 16 },
   boss: { color: '#f87171', size: 2.2, sparks: 16 }, // big, but one blast that fades: never a flash
+  // The plane's missiles: as wide as the blast reaches, so it shows who's caught in it. Dimmer than
+  // the rest, as it's the one that comes every volley.
+  burst: { color: '#bef264', size: WEAPONS.missiles.blast.radius, sparks: 10, heat: 0.5 },
 };
 const MAX_BLASTS = 32;
 const MAX_GLOWS = MAX_BLASTS * 2; // halo + core
@@ -50,7 +55,7 @@ export function Explosions({ ref }) {
   useImperativeHandle(ref, () => ({
     draw(blasts, calm) {
       const scale = calm ? 0.6 : 1;
-      const peak = calm ? 0.7 : 1.3; // brightness at the start: above 1 reads as hot, not as a flash
+      const brightest = calm ? 0.7 : 1.3; // brightness at the start: above 1 reads as hot, not as a flash
       let f = 0;
       let s = 0;
       for (const blast of blasts) {
@@ -58,6 +63,7 @@ export function Explosions({ ref }) {
         const look = LOOK[blast.kind];
         const t = Math.min(1, blast.age / blastLife(blast.kind));
         const fade = (1 - t) ** 2;
+        const peak = brightest * (look.heat ?? 1);
 
         const swell = look.size * scale * (0.35 + 0.65 * easeOut(t));
         dummy.rotation.set(0, 0, 0);

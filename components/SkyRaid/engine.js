@@ -18,7 +18,6 @@ import { LEVEL_COUNT, levelWaves, LULL } from './levels';
 import { collect, maybeDrop, noPowers, PICKUP, SHIELD_GRACE, shotInterval, volley, wearOff } from './powerUps';
 import { FIRST_WEAPON, homeIn, WEAPONS } from './weapons';
 
-
 export const RULES = {
   playerSpeed: 11,
   // A touch of inertia so the plane glides instead of jerking: it takes on a new velocity over
@@ -97,11 +96,11 @@ export function createGame(seed = Date.now(), { level = 1, plane = BASE_PLANE, d
     wreck: 0, // s left of the player's crash; above 0 the plane is down
     player: { x: 0, y: RULES.playerY, vx: 0, vy: 0 },
     // The player's: { x, y, vx, vy, kind (a weapon), struck (the enemies a piercing one has gone
-    // through) }. All but the homing ones fly on up at RULES.shotSpeed.
+    // through) }. All but the homing ones fly straight on.
     shots: [],
     enemyShots: [], // { x, y, vx, vy, kind: 'shot' | 'missile' } (see damage.js)
     enemies: [], // see enemyAt in enemies.js
-    blasts: [], // explosions: { x, y, kind (an enemy type or 'player'), age }
+    blasts: [], // explosions: { x, y, kind (an enemy type, 'boss', 'player' or 'burst', a missile's), age }
     pickups: [], // power-ups falling down the field: { x, y, kind, age }
     power: { ...noPowers(), shield: plane.shieldEachLevel }, // what the plane has now
     // What happened in the last step: { type: 'shot' | 'armor' | 'deflected' | 'hit' | 'shieldDown' | 'power' | 'blast' | 'level'
@@ -177,13 +176,14 @@ function blowUp(game, { x, y }, kind) {
 // ready: pressing fire shoots at once.
 function fire(game, input, dt) {
   const { player, power, plane } = game;
+  const { rate, speed } = WEAPONS[plane.weapon];
   game.nextShot -= dt;
   if (input.fire && game.nextShot <= 0) {
     for (const { side, vx } of volley(power)) {
-      game.shots.push({ x: player.x + side * RULES.gunX, y: player.y + RULES.playerRadius, vx, vy: RULES.shotSpeed, kind: plane.weapon, struck: [] });
+      game.shots.push({ x: player.x + side * RULES.gunX, y: player.y + RULES.playerRadius, vx: vx * speed, vy: RULES.shotSpeed * speed, kind: plane.weapon, struck: [] });
     }
     game.events.push({ type: 'shot', kind: plane.weapon });
-    game.nextShot += shotInterval(power, RULES.shotEvery / (plane.fireRate * WEAPONS[plane.weapon].rate));
+    game.nextShot += shotInterval(power, RULES.shotEvery / (plane.fireRate * rate));
   } else if (game.nextShot < 0) {
     game.nextShot = 0;
   }
@@ -281,6 +281,59 @@ function hurtEnemy(game, enemy, hits) {
   return true;
 }
 
+// A shot that bursts (weapons.js) where it struck: every other ship around takes the blast. Not a
+// boss: a shot only takes off it what it strikes it with.
+function burst(game, shot, struck) {
+  const { blast } = WEAPONS[shot.kind];
+  if (!blast) return;
+  blowUp(game, shot, 'burst');
+  for (const enemy of game.enemies) {
+    if (enemy === struck || enemy.down) continue;
+    if (touching(shot, blast.radius, enemy, ENEMY_TYPES[enemy.type].radius)) hurtEnemy(game, enemy, blast.hits);
+  }
+}
+
+// The player's shots against enemies: the shot goes (a piercing one goes on, hitting each enemy
+// once; a missile bursts), and the enemy loses what its weapon takes (hurtEnemy); one it survives
+// makes the armour's sound.
+function shootEnemies(game) {
+  for (const enemy of game.enemies) {
+    const { radius } = ENEMY_TYPES[enemy.type];
+    for (const shot of game.shots) {
+      if (enemy.down) break; // by a shot before this one, or by a blast from the ship beside it
+      if (shot.spent || !touching(shot, RULES.shotRadius, enemy, radius)) continue;
+      const { hits, pierces } = WEAPONS[shot.kind];
+      if (!pierces) shot.spent = true;
+      else if (shot.struck.includes(enemy)) continue;
+      else shot.struck.push(enemy);
+      if (!hurtEnemy(game, enemy, hits)) game.events.push({ type: 'armor' });
+      burst(game, shot, enemy);
+    }
+  }
+}
+
+// And against the boss: each takes its weapon's hits off its life (or a turret's), unless its
+// shielded core turns it away; none goes through. One sound a step at most (a volley can land
+// three hits at once); a turret shot down blows up.
+function shootTheBoss(game) {
+  const { boss } = game;
+  let hit = false;
+  let deflected = false;
+  for (const shot of game.shots) {
+    if (shot.spent || boss.hp <= 0) continue;
+    const result = shootBoss(boss, shot, RULES.shotRadius, WEAPONS[shot.kind].hits);
+    if (!result) continue;
+    shot.spent = true;
+    if (result === 'hit') hit = true;
+    else deflected = true;
+    burst(game, shot, null);
+  }
+  for (const turret of turretsDown(boss)) blowUp(game, { x: boss.x + turret.dx, y: boss.y + turret.dy }, 'heavy');
+  if (boss.hp <= 0) bossDown(game);
+  else if (hit) game.events.push({ type: 'armor' });
+  else if (deflected) game.events.push({ type: 'deflected' });
+}
+
 // The player hit by a shot, a boss's beam or flying into an enemy or a boss: the shield takes the
 // hit if it's up, and goes; otherwise the attack's damage (damage.js) comes off health. Then a
 // moment of safety, shorter if the shield took it. At no health the plane goes down. A ram hurts
@@ -351,7 +404,7 @@ export function stepGame(game, input = {}, rawDt = 0) {
       continue;
     }
     shot.x += shot.vx * dt;
-    shot.y += RULES.shotSpeed * dt;
+    shot.y += shot.vy * dt;
   }
   for (const pickup of game.pickups) {
     pickup.y -= PICKUP.fall * dt;
@@ -371,40 +424,8 @@ export function stepGame(game, input = {}, rawDt = 0) {
     bossFire(game.boss, game, dt, pace.fire);
   }
 
-  // Shots against enemies: the shot goes (a piercing one goes on, hitting each enemy once), and
-  // the enemy loses what its weapon takes (hurtEnemy); one it survives makes the armour's sound.
-  for (const enemy of game.enemies) {
-    const { radius } = ENEMY_TYPES[enemy.type];
-    for (const shot of game.shots) {
-      if (shot.spent || !touching(shot, RULES.shotRadius, enemy, radius)) continue;
-      const { hits, pierces } = WEAPONS[shot.kind];
-      if (!pierces) shot.spent = true;
-      else if (shot.struck.includes(enemy)) continue;
-      else shot.struck.push(enemy);
-      if (hurtEnemy(game, enemy, hits)) break;
-      game.events.push({ type: 'armor' });
-    }
-  }
-
-  // Shots against the boss, once it's on the field: each takes its weapon's hits off its life (or
-  // a turret's), unless its shielded core turns it away; none goes through. One sound a step at most (a volley
-  // can land three hits at once); a turret shot down blows up.
-  const { boss } = game;
-  if (boss && boss.y < HALF_H) {
-    let hit = false;
-    let deflected = false;
-    for (const shot of game.shots) {
-      if (shot.spent || boss.hp <= 0) continue;
-      const result = shootBoss(boss, shot, RULES.shotRadius, WEAPONS[shot.kind].hits);
-      if (result) shot.spent = true;
-      if (result === 'hit') hit = true;
-      if (result === 'deflected') deflected = true;
-    }
-    for (const turret of turretsDown(boss)) blowUp(game, { x: boss.x + turret.dx, y: boss.y + turret.dy }, 'heavy');
-    if (boss.hp <= 0) bossDown(game);
-    else if (hit) game.events.push({ type: 'armor' });
-    else if (deflected) game.events.push({ type: 'deflected' });
-  }
+  shootEnemies(game);
+  if (game.boss && game.boss.y < HALF_H) shootTheBoss(game); // once it's on the field
 
   // Pickups flown into are taken (even while blinking after a hit: they're good news).
   if (flying) {

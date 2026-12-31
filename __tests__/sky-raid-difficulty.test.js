@@ -31,7 +31,7 @@ describe('Sky Raid difficulty', () => {
       const game = empty(difficulty);
       const dart = { type: 'dart', x: 3, y: 5, vx: 0, vy: -3, age: 0, hp: 3, flash: 0, fireIn: Infinity, path: null };
       const theirs = { x: -3, y: 5, vx: 0, vy: -6, kind: 'shot' };
-      const mine = { x: -1, y: 0, vx: 0, kind: 'twin' };
+      const mine = { x: -1, y: 0, vx: 0, vy: RULES.shotSpeed, kind: 'twin' };
       game.enemies.push(dart);
       game.enemyShots.push(theirs);
       game.shots.push(mine);

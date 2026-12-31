@@ -10,6 +10,11 @@ export const SOUNDS = {
     { wave: 'sawtooth', from: 1100, to: 220, duration: 0.18, volume: 0.045 },
     { wave: 'sine', from: 2200, to: 500, duration: 0.14, volume: 0.03 },
   ],
+  launch: [ // the plane's missiles leave: a soft whoosh
+    { wave: 'noise', from: 700, to: 2600, duration: 0.22, volume: 0.07 },
+    { wave: 'sine', from: 260, to: 120, duration: 0.16, volume: 0.06 },
+  ],
+  burst: [{ wave: 'noise', from: 1500, to: 120, duration: 0.3, volume: 0.11 }], // one goes off; a volley's two often do so at once, so each is quiet
   armor: [{ wave: 'square', from: 320, to: 200, duration: 0.06, volume: 0.07 }], // a tough enemy hit, still flying
   deflected: [{ wave: 'triangle', from: 2400, to: 1900, duration: 0.05, volume: 0.05 }], // off a shielded core: a ping, no harm done
   charge: [ // a boss's beam warming up: a rising whine, as long as the warning
@@ -66,11 +71,14 @@ export const SOUNDS = {
   ],
 };
 
+const SHOT_SOUNDS = { piercing: 'bolt', missiles: 'launch' }; // the weapons that don't sound like a plain shot
+
 // The sound for one of the engine's events (game.events).
 export function soundFor(event) {
-  if (event.type === 'shot') return event.kind === 'piercing' ? 'bolt' : 'shot';
+  if (event.type === 'shot') return SHOT_SOUNDS[event.kind] ?? 'shot';
   if (event.type !== 'blast') return event.type;
   if (event.kind === 'player') return 'crash';
   if (event.kind === 'boss') return 'bossBlast';
+  if (event.kind === 'burst') return 'burst';
   return event.kind === 'heavy' ? 'bigBlast' : 'blast';
 }

@@ -43,7 +43,7 @@ describe('Sky Raid power-ups', () => {
     const game = quietGame();
     game.random = () => 0; // always drops
     game.enemies.push({ ...enemyAt('dart', () => 0.5, 0, FIELD.height / 2), x: 2, y: 3, vy: 0, fireIn: Infinity, hp: 1 }); // one hit from going down
-    game.shots.push({ x: 2, y: 2.8, vx: 0, kind: 'twin' });
+    game.shots.push({ x: 2, y: 2.8, vx: 0, vy: RULES.shotSpeed, kind: 'twin' });
     stepGame(game, {}, 1 / 60);
     expect(game.pickups).toHaveLength(1);
     const { y } = game.pickups[0];

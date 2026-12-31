@@ -45,11 +45,11 @@ const settled = (level = 1, kind) => {
   game.enemyShots.length = 0;
   return game;
 };
-const shoot = (game, x, y) => game.shots.push({ x, y, vx: 0, kind: 'twin' });
+const shoot = (game, x, y) => game.shots.push({ x, y, vx: 0, vy: RULES.shotSpeed, kind: 'twin' });
 // Fires one shot straight up from well below the boss at x (as the player would) and steps until
 // it's gone: spent on the boss, or past it.
 const fireFromBelow = (game, x) => {
-  const shot = { x, y: game.boss.y - 4, vx: 0, kind: 'twin' };
+  const shot = { x, y: game.boss.y - 4, vx: 0, vy: RULES.shotSpeed, kind: 'twin' };
   game.shots.push(shot);
   until(game, (g) => !g.shots.includes(shot), 2);
 };

@@ -46,7 +46,7 @@ describe('Sky Raid settings', () => {
 
 describe('Sky Raid sounds', () => {
   it('every event of the engine has a sound, short and quiet', () => {
-    const events = [{ type: 'shot' }, { type: 'armor' }, { type: 'hit' }, { type: 'shieldDown' }, { type: 'power', kind: 'repair' }, { type: 'level', level: 2 }, { type: 'boss' }, { type: 'charge' }, { type: 'laser' }, { type: 'deflected' }, { type: 'won' }, { type: 'blast', kind: 'player' }, { type: 'blast', kind: 'boss' },
+    const events = [{ type: 'shot' }, { type: 'armor' }, { type: 'hit' }, { type: 'shieldDown' }, { type: 'power', kind: 'repair' }, { type: 'level', level: 2 }, { type: 'boss' }, { type: 'charge' }, { type: 'laser' }, { type: 'deflected' }, { type: 'won' }, { type: 'blast', kind: 'player' }, { type: 'blast', kind: 'boss' }, { type: 'blast', kind: 'burst' },
       ...Object.keys(ENEMY_TYPES).map((kind) => ({ type: 'blast', kind }))];
     for (const event of events) {
       const layers = SOUNDS[soundFor(event)];
@@ -62,6 +62,8 @@ describe('Sky Raid sounds', () => {
     expect(soundFor({ type: 'blast', kind: 'player' })).toBe('crash');
     for (const kind of Object.keys(WEAPONS)) expect(SOUNDS[soundFor({ type: 'shot', kind })]).toBeDefined();
     expect(soundFor({ type: 'shot', kind: 'piercing' })).toBe('bolt');
+    expect(soundFor({ type: 'shot', kind: 'missiles' })).toBe('launch');
+    expect(soundFor({ type: 'blast', kind: 'burst' })).toBe('burst');
   });
 });
 

@@ -24,7 +24,7 @@ const finishBoss = (game) => {
   while (game.boss.entering) stepGame(game, {}, 1 / 60);
   for (const turret of game.boss.turrets) turret.hp = 0;
   game.boss.hp = 1;
-  game.shots.push({ x: game.boss.x, y: game.boss.y, vx: 0, kind: 'twin' });
+  game.shots.push({ x: game.boss.x, y: game.boss.y, vx: 0, vy: RULES.shotSpeed, kind: 'twin' });
   stepGame(game, {}, 1 / 60);
 };
 const kinds = (level) => new Set(levelWaves(level).map((ship) => ship.type));

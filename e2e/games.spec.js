@@ -207,7 +207,7 @@ test.describe('Sky Raid', () => {
     await expect(said).toHaveText('Armor: bought');
     await expect(page.getByTestId('sky-raid-credits')).toHaveText('Credits 700');
     await expect(page.getByRole('meter', { name: 'Health' })).toHaveAttribute('aria-valuemax', '125');
-    await page.getByRole('button', { name: 'Buy · 1500' }).click(); // the shield: too dear
+    await page.getByRole('button', { name: 'Buy · 1500' }).first().click(); // the shield (the missiles, further down, cost the same): too dear
     await expect(said).toHaveText('800 credits short');
     await page.keyboard.press('Escape');
     await expect(hangar).toBeHidden();
@@ -220,7 +220,7 @@ test.describe('Sky Raid', () => {
 
   test('the hangar sells weapons: buying one fits it, and it is remembered; the twin guns can be fitted back', async ({ page }) => {
     await open(page);
-    await page.evaluate(() => localStorage.setItem('sky-raid:progress', JSON.stringify({ credits: 900, reached: 1, upgrades: {}, weapons: ['piercing'] })));
+    await page.evaluate(() => localStorage.setItem('sky-raid:progress', JSON.stringify({ credits: 900, reached: 1, upgrades: {}, weapons: ['piercing', 'missiles'] })));
     await reload(page);
     await page.getByRole('button', { name: 'Hangar' }).click();
     const said = page.getByTestId('sky-raid-hangar-said');
@@ -238,9 +238,11 @@ test.describe('Sky Raid', () => {
     await page.getByRole('button', { name: 'Quit to menu' }).click();
     await page.getByRole('button', { name: 'Hangar' }).click();
     const fit = page.getByRole('button', { name: 'Fit', exact: true });
-    await expect(fit).toHaveCount(2); // the twin guns and the piercing laser, owned already
-    await fit.last().click();
+    await expect(fit).toHaveCount(3); // the twin guns, the piercing laser and the missiles, owned already
+    await fit.nth(1).click();
     await expect(said).toHaveText('Piercing laser: fitted');
+    await fit.last().click();
+    await expect(said).toHaveText('Blast missiles: fitted');
     await fit.first().click();
     await expect(said).toHaveText('Twin guns: fitted');
   });
