@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { createGame, RULES, stepGame } from '@/components/SkyRaid/engine';
-import { HALF_H, HALF_W } from '@/components/SkyRaid/field';
+import { HALF_H, HALF_W } from '@/components/shooter/field';
 import { cruise, enemyAt, ENEMY_TYPES, moveEnemy, sideMargin } from '@/components/SkyRaid/enemies';
-import { makePath, pathPoint, PATHS } from '@/components/SkyRaid/paths';
+import { makePath, pathPoint, PATHS } from '@/components/shooter/paths';
 import { schedule } from '@/components/SkyRaid/waves';
 
 const fixed = (value) => () => value;

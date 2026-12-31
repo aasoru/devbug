@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { createGame, makeRandom, RULES, stepGame } from '@/components/SkyRaid/engine';
-import { HALF_H, HALF_W } from '@/components/SkyRaid/field';
+import { createGame, RULES, stepGame } from '@/components/SkyRaid/engine';
+import { makeRandom } from '@/components/shooter/random';
+import { HALF_H, HALF_W } from '@/components/shooter/field';
 import { cruise, enemyAt, enemyFire, ENEMY_SHOT_SPEED, ENEMY_TYPES, moveEnemy, sideMargin } from '@/components/SkyRaid/enemies';
 
 // A wave that never comes: no enemies, and (the level never over) no boss.

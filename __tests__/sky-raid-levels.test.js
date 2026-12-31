@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { createGame, nextLevel, RULES, stepGame } from '@/components/SkyRaid/engine';
-import { FIELD } from '@/components/SkyRaid/field';
+import { FIELD } from '@/components/shooter/field';
 import { enemyAt, ENEMY_TYPES, sideMargin } from '@/components/SkyRaid/enemies';
 import { LEVEL_COUNT, levelWaves, LULL } from '@/components/SkyRaid/levels';
-import { onGround } from '@/components/SkyRaid/terrain';
+import { onGround } from '@/components/SkyRaid/lands';
 
 const run = (game, seconds) => {
   for (let i = 0; i < Math.round(seconds * 60); i++) stepGame(game, {}, 1 / 60);

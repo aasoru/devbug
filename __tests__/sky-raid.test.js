@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { blastLife, createGame, makeRandom, RULES, stepGame } from '@/components/SkyRaid/engine';
-import { FIELD } from '@/components/SkyRaid/field';
+import { blastLife, createGame, RULES, stepGame } from '@/components/SkyRaid/engine';
+import { makeRandom } from '@/components/shooter/random';
+import { FIELD } from '@/components/shooter/field';
 import { DAMAGE, MAX_HEALTH, RAM_HITS } from '@/components/SkyRaid/damage';
 import { enemyAt, ENEMY_TYPES } from '@/components/SkyRaid/enemies';
 

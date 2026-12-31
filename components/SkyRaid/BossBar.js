@@ -1,6 +1,6 @@
 import { twMerge } from 'tailwind-merge';
 
-import { Meter } from './Meter';
+import { Meter } from '@/components/shooter/Meter';
 
 // The boss's life while it's on: named (which boss it is), with a bar that empties as it's hit,
 // read as the life left. Where it goes is up to the HUD (className).

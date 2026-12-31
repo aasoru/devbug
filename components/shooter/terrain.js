@@ -1,5 +1,5 @@
-// Sky Raid's ground, without React or 3D: which levels fly over land (every even one; the odd
-// ones stay in space), what each land is like, and where its scenery goes. The scenery is
+// The ground a shooter can fly over, without React or 3D: what each land is like and where its
+// scenery goes. Which level flies over which is the game's own. The scenery is
 // decoration only: nothing in it can be shot or hurts (the targets on the ground are enemies,
 // enemies.js, and stand on pads of their own). Every land is built from the same few
 // pieces (trees, houses, barracks, rocks, roads, fields), each in its own palette and its own
@@ -89,13 +89,6 @@ export const TERRAINS = [
     mix: { tree: 50, house: 6, barracks: 12, rock: 60 },
   },
 ];
-
-// Whether `level` flies over land: every even one. The first (where everyone starts) stays in
-// space, and as the bosses come round in fives, each is met once in space and once over land.
-export const onGround = (level) => level % 2 === 0;
-
-// The index of `level`'s land in TERRAINS (round again after the last), or null in space.
-export const terrainFor = (level) => (onGround(level) ? (level / 2 - 1) % TERRAINS.length : null);
 
 const between = (random, low, high) => low + random() * (high - low);
 

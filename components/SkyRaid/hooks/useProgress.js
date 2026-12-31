@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 
+import { loadStored, saveStored } from '@/components/shooter/storage';
 import { PROGRESS_KEY, readProgress } from '../progress';
-import { loadStored, saveStored } from '../storage';
 
 // The player's progress (credits, upgrades, the furthest level reached: progress.js), kept in
 // this browser across games and reloads. Read once on mount (the game only renders in the

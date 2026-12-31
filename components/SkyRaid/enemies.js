@@ -12,9 +12,10 @@
 //   turret — follows the plane and fires at it, until it has gone by
 //   depot  — fuel tanks: harmless, there for the points
 
-import { pathPoint } from './paths';
-import { steer } from './steering';
-import { GROUND_SPEED } from './terrain';
+import { pathPoint } from '@/components/shooter/paths';
+import { steer } from '@/components/shooter/steering';
+import { GROUND_SPEED } from '@/components/shooter/terrain';
+import { cruiseSpeed } from '@/components/shooter/waves';
 
 // A diver chases the player as soon as it shows up (at the top, or at the end of its path), at `speed` (well under the
 // player's), turning at most `turn` rad/s toward it, for `chase` seconds; then it flies on straight
@@ -44,9 +45,8 @@ export const onTheGround = (enemy) => ENEMY_TYPES[enemy.type].ground;
 
 const between = (random, [min, max]) => min + random() * (max - min);
 
-// The speed a wave flies a `type` at: the middle of its range, the same for every ship in it, so
-// a formation keeps its shape on the way down.
-export const cruise = (type) => (ENEMY_TYPES[type].speed[0] + ENEMY_TYPES[type].speed[1]) / 2;
+// The speed a wave flies a `type` at.
+export const cruise = (type) => cruiseSpeed(ENEMY_TYPES[type]);
 
 // How far from the side of the field a `type`'s centre line must stay for all of it to fly on the
 // field: its size, and a weaver's swing.

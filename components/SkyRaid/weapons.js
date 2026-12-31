@@ -10,9 +10,9 @@
 //   missiles — slow to reload and slow to fly, but where one strikes it bursts, and every ship
 //            around is hit as hard: made for ships close together, poor against a boss
 
+import { HALF_H, HALF_W } from '@/components/shooter/field';
+import { steer } from '@/components/shooter/steering';
 import { onTheGround } from './enemies';
-import { HALF_H, HALF_W } from './field';
-import { steer } from './steering';
 
 // price in credits (0: every plane has it); rate: how often it fires, next to the twin guns;
 // speed: how fast its shots fly, next to theirs; hits: the toughness each of its shots takes off

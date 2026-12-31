@@ -1,4 +1,4 @@
-// Sky Raid's side entries, without React or 3D: the curves a wave can fly in on from the side of
+// The waves' side entries, without React or 3D: the curves a wave can fly in on from the side of
 // the field instead of the top (waves.js). Each ship in it flies the same curve, one behind
 // another, at its type's cruising speed; at the end of the curve it goes back to its own way of
 // flying (enemies.js): a diver starts chasing. A weaver swings all along, to either side of it.

@@ -7,7 +7,6 @@ import { Color, EdgesGeometry, PlaneGeometry, Shape, ShapeGeometry } from 'three
 import { FIELD } from './field';
 import { Ground } from './Ground';
 import { Space } from './Space';
-import { terrainFor } from './terrain';
 
 // What lies under and around the playfield: deep space or, every other level, a land scrolling
 // past (terrain.js), the field's edge, and a shade over everything outside it (in a wide full
@@ -37,7 +36,7 @@ function makeGeometries() {
   };
 }
 
-export function Backdrop({ game, playing, calm, level }) {
+export function Backdrop({ game, playing, calm, level, land }) {
   const geometries = useMemo(() => makeGeometries(), []);
   const space = useRef(null);
   const ground = useRef(null);
@@ -49,12 +48,11 @@ export function Backdrop({ game, playing, calm, level }) {
   const dark = useRef(0); // how dark the veil over the backdrop is, 0…1
 
   useFrame((_, delta) => {
-    const wanted = terrainFor(level);
-    if (shown.current === undefined) shown.current = wanted;
-    if (wanted !== shown.current) {
-      ground.current.prepare(wanted); // built while the backdrop dims, so it goes unseen
+    if (shown.current === undefined) shown.current = land;
+    if (land !== shown.current) {
+      ground.current.prepare(land); // built while the backdrop dims, so it goes unseen
       dark.current = Math.min(1, dark.current + delta / DIM.out);
-      if (dark.current === 1) shown.current = wanted; // changed while nothing shows
+      if (dark.current === 1) shown.current = land; // changed while nothing shows
     } else {
       dark.current = Math.max(0, dark.current - delta / DIM.back);
     }

@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 
+import { loadStored, saveStored } from '@/components/shooter/storage';
 import { readSettings, STORAGE_KEY } from '../settings';
-import { loadStored, saveStored } from '../storage';
 
 // The game's settings ({ language, autoFire, sound, startLevel }), remembered in this browser.
 // Read once on mount: the game only ever renders in the browser (next/dynamic, ssr: false). Saved

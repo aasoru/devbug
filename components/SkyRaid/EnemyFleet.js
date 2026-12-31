@@ -3,9 +3,9 @@
 import { useImperativeHandle, useMemo, useRef } from 'react';
 import { Color, Object3D } from 'three';
 
+import { sink } from '@/components/shooter/perspective';
 import { ENEMY_TYPES, onTheGround } from './enemies';
 import { makeEnemyModels } from './models/enemyModels';
-import { sink } from './perspective';
 
 const MAX_PER_TYPE = 32;
 const TYPES = Object.keys(ENEMY_TYPES);

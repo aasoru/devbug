@@ -1,8 +1,8 @@
 import { BoxGeometry, CylinderGeometry, SphereGeometry } from 'three';
 
+import { fit } from '@/components/shooter/models/kit';
+import { ball, merge, mirror, plate } from '@/components/shooter/models/parts';
 import { BOSS_DESIGNS } from '../bossDesigns';
-import { fit } from './kit';
-import { ball, merge, mirror, plate } from './parts';
 
 // The bosses, built like the enemies (enemyModels.js): each a lit hull and the parts that glow,
 // merged from coloured pieces. Nose down the field (-y), top toward the camera (+z), each about as

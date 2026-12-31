@@ -1,7 +1,7 @@
 import { BoxGeometry, CylinderGeometry, TorusGeometry } from 'three';
 
-import { fit } from './kit';
-import { ball, merge } from './parts';
+import { fit } from '@/components/shooter/models/kit';
+import { ball, merge } from '@/components/shooter/models/parts';
 
 // The targets on the ground (enemies.js), built like the enemy ships (enemyModels.js): a hull and
 // what glows. Each stands on a concrete pad that hides whatever scenery it lands on. Pale, with

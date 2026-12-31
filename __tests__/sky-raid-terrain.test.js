@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { BOSS_ORDER } from '@/components/SkyRaid/bossDesigns';
 import { bossKind } from '@/components/SkyRaid/boss';
-import { makeRandom } from '@/components/SkyRaid/engine';
+import { makeRandom } from '@/components/shooter/random';
 import { LEVEL_COUNT } from '@/components/SkyRaid/levels';
-import { FOOTPRINT, GROUND, layoutGround, onGround, PIECES, terrainFor, TERRAINS } from '@/components/SkyRaid/terrain';
+import { FOOTPRINT, GROUND, layoutGround, PIECES, TERRAINS } from '@/components/shooter/terrain';
+import { onGround, terrainFor } from '@/components/SkyRaid/lands';
 
 const layouts = TERRAINS.map((terrain) => layoutGround(terrain, makeRandom(terrain.seed)));
 const reach = (piece) => FOOTPRINT[piece.kind] * piece.size;

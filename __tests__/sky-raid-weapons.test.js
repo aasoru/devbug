@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { bossArrives, createGame, BASE_PLANE, RULES, stepGame } from '@/components/SkyRaid/engine';
 import { enemyAt, ENEMY_TYPES, moveEnemy } from '@/components/SkyRaid/enemies';
-import { HALF_H } from '@/components/SkyRaid/field';
+import { HALF_H } from '@/components/shooter/field';
 import { homeIn, WEAPONS } from '@/components/SkyRaid/weapons';
 
 const NEVER = [{ at: Infinity }];

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { makeRandom } from '@/components/SkyRaid/engine';
-import { makeStars, wrap } from '@/components/SkyRaid/starfield';
+import { makeRandom } from '@/components/shooter/random';
+import { makeStars, wrap } from '@/components/shooter/starfield';
 
 describe('Sky Raid starfield', () => {
   it('spreads the stars over the area, flat on z', () => {

@@ -1,6 +1,6 @@
 import { twMerge } from 'tailwind-merge';
 
-import { Meter } from './Meter';
+import { Meter } from '@/components/shooter/Meter';
 
 const LOW = 30; // at or under this, the bar turns red (its width already says how low)
 

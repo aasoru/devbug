@@ -2,17 +2,16 @@
 
 import { useEffect, useRef } from 'react';
 
-import { soundFor, SOUNDS } from '../sounds';
-
 const VOLUME = 0.8;
 const SILENT = 0.0001; // exponential ramps can't reach 0
 
-// Plays the game's sound effects (sounds.js) with the Web Audio API, while `enabled`.
+// Plays a game's sound effects with the Web Audio API, while `enabled`. sounds: its recipes, by name
+// (SkyRaid/sounds.js says how one is written); soundFor(event): the name for one of its events.
 // Browsers only let a page make sound after the user does something on it, so the audio starts in
 // unlock(), called from a click or key press (Start, Resume, turning the sound on: so it doesn't
 // wait for `enabled`, which only turns true on the next render); until then play() is silent.
 // play(event) takes one of the engine's events.
-export function useSoundEffects(enabled) {
+export function useSoundEffects(enabled, { sounds, soundFor }) {
   const audio = useRef(null); // { context, master, noise } once unlocked
 
   useEffect(() => () => {
@@ -38,7 +37,7 @@ export function useSoundEffects(enabled) {
   const play = (event) => {
     if (!enabled || audio.current?.context.state !== 'running') return;
     const { context, master, noise } = audio.current;
-    for (const layer of SOUNDS[soundFor(event)]) {
+    for (const layer of sounds[soundFor(event)]) {
       const now = context.currentTime + (layer.at ?? 0);
       const end = now + layer.duration;
       const gain = context.createGain();

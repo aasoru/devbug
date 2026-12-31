@@ -3,7 +3,7 @@
 import { useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 
-import { makeRandom } from './engine';
+import { makeRandom } from './random';
 import { makeLand } from './models/groundModels';
 import { GROUND, GROUND_SPEED, layoutGround, TERRAINS } from './terrain';
 import { depthScale } from './perspective';

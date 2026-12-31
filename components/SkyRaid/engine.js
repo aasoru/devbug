@@ -8,12 +8,15 @@
 // replayed exactly in tests.
 // Each step also lists what happened in it (game.events: shots, blasts, hits) for the sound.
 
+import { prune, touching } from '@/components/shooter/bodies';
+import { HALF_H, HALF_W } from '@/components/shooter/field';
+import { movePlayer } from '@/components/shooter/flight';
+import { makeRandom } from '@/components/shooter/random';
 import { bossFire, makeBoss, moveBoss, ramBoss, shootBoss, touchingBoss, turretsDown } from './boss';
 import { beamOn } from './bossWeapons';
 import { absorb, MAX_HEALTH, RAM_HITS, worst } from './damage';
 import { BASE, DIFFICULTIES } from './difficulty';
 import { enemyAt, enemyFire, ENEMY_TYPES, HIT_FLASH, moveEnemy, onTheGround } from './enemies';
-import { HALF_H, HALF_W } from './field';
 import { LEVEL_COUNT, levelWaves, LULL } from './levels';
 import { collect, maybeDrop, noPowers, PICKUP, SHIELD_GRACE, shotInterval, volley, wearOff } from './powerUps';
 import { FIRST_WEAPON, homeIn, WEAPONS } from './weapons';
@@ -48,17 +51,8 @@ export const RULES = {
   maxStep: 1 / 30, // longer steps (a slow frame, a background tab) are cut, so nothing tunnels
 };
 
-// Small, fast, seeded PRNG (mulberry32): same seed, same game.
-export function makeRandom(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+// How the plane flies (flight.js).
+const FLIGHT = { speed: RULES.playerSpeed, response: RULES.playerResponse, arrive: RULES.playerArrive, radius: RULES.playerRadius };
 
 // The plane before any upgrade (progress.js makes the upgraded one): its full health, how much
 // faster than RULES.shotEvery it fires, whether every level starts with the shield up, and what
@@ -108,60 +102,6 @@ export function createGame(seed = Date.now(), { level = 1, plane = BASE_PLANE, d
     events: [],
     nextShot: 0,
   };
-}
-
-const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
-const touching = (a, ra, b, rb) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 < (ra + rb) ** 2;
-
-// The velocity the player asks for, written into `wanted` (reused: no object per frame).
-// input: { x, y } axes in -1..1 (keyboard) and/or { target: { x, y } } (pointer, finger). Held
-// keys win over a target: a mouse resting on the field must not lock the keyboard out.
-const wanted = { x: 0, y: 0 };
-function wantedVelocity(player, input) {
-  const x = input.x ?? 0;
-  const y = input.y ?? 0;
-  if (x || y || !input.target) {
-    const length = Math.max(1, Math.hypot(x, y)); // diagonals aren't faster
-    wanted.x = (x / length) * RULES.playerSpeed;
-    wanted.y = (y / length) * RULES.playerSpeed;
-    return wanted;
-  }
-  // A target off the field (the mouse outside it) counts as the nearest point on its edge, so
-  // the plane still slows down as it arrives there.
-  const r = RULES.playerRadius;
-  const dx = clamp(input.target.x, -HALF_W + r, HALF_W - r) - player.x;
-  const dy = clamp(input.target.y, -HALF_H + r, HALF_H - r) - player.y;
-  const distance = Math.hypot(dx, dy);
-  // Full speed far away, slower as it arrives (proportional to the distance left).
-  const speed = distance > 0 ? RULES.playerSpeed * Math.min(1, distance / RULES.playerArrive) / distance : 0;
-  wanted.x = dx * speed;
-  wanted.y = dy * speed;
-  return wanted;
-}
-
-// Moves the player: its velocity eases toward the wanted one (frame-rate independent), then it
-// moves and stays on the field. Against an edge, that velocity is dropped, so leaving it is
-// immediate rather than having to cancel a push into the wall first.
-function movePlayer(game, input, dt) {
-  const { player } = game;
-  const { x, y } = wantedVelocity(player, input);
-  const ease = 1 - Math.exp(-dt / RULES.playerResponse);
-  player.vx += (x - player.vx) * ease;
-  player.vy += (y - player.vy) * ease;
-  const r = RULES.playerRadius;
-  const nx = clamp(player.x + player.vx * dt, -HALF_W + r, HALF_W - r);
-  const ny = clamp(player.y + player.vy * dt, -HALF_H + r, HALF_H - r);
-  if (nx !== player.x + player.vx * dt) player.vx = 0;
-  if (ny !== player.y + player.vy * dt) player.vy = 0;
-  player.x = nx;
-  player.y = ny;
-}
-
-// Removes, in place, the items `keep` rejects (no new arrays every frame).
-function prune(list, keep) {
-  let n = 0;
-  for (const item of list) if (keep(item)) list[n++] = item;
-  list.length = n;
 }
 
 // How long an explosion of `kind` lasts: the player's, as long as its crash; the boss's too.
@@ -392,7 +332,7 @@ export function stepGame(game, input = {}, rawDt = 0) {
   }
 
   if (flying) {
-    movePlayer(game, input, dt);
+    movePlayer(player, input, dt, FLIGHT);
     fire(game, input, dt);
   }
 

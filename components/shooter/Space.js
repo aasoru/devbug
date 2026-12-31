@@ -4,7 +4,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color } from 'three';
 
-import { makeRandom } from './engine';
+import { makeRandom } from './random';
 import { useGlowTexture } from './hooks/useGlowTexture';
 import { makeStars, wrap } from './starfield';
 

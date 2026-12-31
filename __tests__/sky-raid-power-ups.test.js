@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createGame, RULES, stepGame } from '@/components/SkyRaid/engine';
-import { FIELD } from '@/components/SkyRaid/field';
+import { FIELD } from '@/components/shooter/field';
 import { enemyAt } from '@/components/SkyRaid/enemies';
 import { DAMAGE, MAX_HEALTH } from '@/components/SkyRaid/damage';
 import { DROP_CHANCE, maybeDrop, PICKUP, POWER_UPS, RAPID_RATE, REPAIR, REPAIR_AT_FULL_POINTS, SHIELD_GRACE } from '@/components/SkyRaid/powerUps';

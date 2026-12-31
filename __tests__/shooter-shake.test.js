@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { SHAKE, shakeAt } from '@/components/SkyRaid/shake';
+import { SHAKE, shakeAt } from '@/components/shooter/shake';
 
 const still = { x: 0, y: 0, roll: 0 };
 

@@ -3,8 +3,8 @@
 import { useImperativeHandle, useMemo, useRef } from 'react';
 import { AdditiveBlending, Color, Object3D, PlaneGeometry, TorusGeometry } from 'three';
 
+import { useGlowTexture } from '@/components/shooter/hooks/useGlowTexture';
 import { POWER_UPS } from './powerUps';
-import { useGlowTexture } from './hooks/useGlowTexture';
 import { makePowerUpModels, POWER_UP_COLORS } from './models/powerUpModels';
 
 const KINDS = Object.keys(POWER_UPS);
