@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createGame, RULES, stepGame } from '@/components/SkyRaid/engine';
 import { HALF_H, HALF_W } from '@/components/SkyRaid/field';
-import { cruise, enemyAt, moveEnemy } from '@/components/SkyRaid/enemies';
+import { cruise, enemyAt, ENEMY_TYPES, moveEnemy, sideMargin } from '@/components/SkyRaid/enemies';
 import { makePath, pathPoint, PATHS } from '@/components/SkyRaid/paths';
 import { schedule } from '@/components/SkyRaid/waves';
 
@@ -87,15 +87,30 @@ describe('Sky Raid side entries', () => {
     expect(dart.vy).toBeLessThan(0);
   });
 
-  it('at the end of its path a weaver swings from where it is, without a jump; a diver starts chasing', () => {
+  it('a weaver swings to either side of its path from the start, and goes on swinging after it without a jerk', () => {
     const hook = makePath('hook', { from: 'left', x: -1 });
+    for (const path of [hook, makePath('loop', { from: 'right', x: 1 })]) {
+      const weaver = onPath('weaver', path);
+      let furthest = 0;
+      while (weaver.y > -HALF_H) {
+        const before = { ...weaver };
+        moveEnemy(weaver, player, 1 / 60);
+        // Never faster than its flight and its swing together, with some room for the turn: no jump.
+        expect(Math.hypot(weaver.x - before.x, weaver.y - before.y) * 60).toBeLessThan(6);
+        if (weaver.path) {
+          const { x, y } = at(path, weaver.along);
+          furthest = Math.max(furthest, Math.hypot(weaver.x - x, weaver.y - y));
+        }
+      }
+      expect(furthest).toBeCloseTo(sideMargin('weaver') - ENEMY_TYPES.weaver.radius, 1); // its whole swing
+    }
     const weaver = onPath('weaver', hook);
     ride(weaver);
-    const x = weaver.x;
-    moveEnemy(weaver, player, 1 / 60);
-    expect(Math.abs(weaver.x - x)).toBeLessThan(0.1);
     expect(weaver.centre).toBeCloseTo(-1, 6);
+    expect(weaver.vy).toBeCloseTo(-cruise('weaver'), 6);
+  });
 
+  it('at the end of its path a diver starts chasing', () => {
     const diver = onPath('diver', makePath('hook', { from: 'right', x: 2 }));
     ride(diver);
     expect(diver.diving).toBe(false);

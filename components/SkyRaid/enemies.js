@@ -39,7 +39,8 @@ export const sideMargin = (type) => ENEMY_TYPES[type].radius + (type === 'weaver
 
 // A new enemy of `type` at x, y: where a wave brings it in, or out of a boss's bays. Flying down
 // at `speed` if given (a wave's), else at any speed in its type's range; or, given a `path`
-// (paths.js, x, y its start), along it at that speed, and only then its own way.
+// (paths.js, x, y its start), along it at that speed, and only then its own way (a weaver swings
+// all along).
 export function enemyAt(type, random, x, y, speed = between(random, ENEMY_TYPES[type].speed), path = null) {
   const { hp, fireEvery } = ENEMY_TYPES[type];
   const heading = path ? pathPoint(path, 0, onPath) : { dx: 0, dy: -1 };
@@ -49,10 +50,10 @@ export function enemyAt(type, random, x, y, speed = between(random, ENEMY_TYPES[
     y,
     vx: heading.dx * speed,
     vy: heading.dy * speed,
+    speed, // along its path
     path, // while it's on one
     along: 0, // how far along it, in world units
-    centre: x, // a weaver swings around it…
-    swingFrom: 0, // …from this age on (when it left its path, if it came in on one)
+    centre: x, // a weaver swings around it
     age: 0,
     hp,
     flash: 0,
@@ -61,6 +62,10 @@ export function enemyAt(type, random, x, y, speed = between(random, ENEMY_TYPES[
     fireIn: fireEvery ? between(random, fireEvery) : Infinity,
   };
 }
+
+// A weaver's swing at its age: how far to the side it is, and how fast it's moving that way.
+const swing = ({ age }) => WEAVE.amplitude * Math.sin(age * WEAVE.frequency);
+const swingSpeed = ({ age }) => WEAVE.amplitude * WEAVE.frequency * Math.cos(age * WEAVE.frequency);
 
 // Moves one enemy by dt seconds; `player` is where the plane is now (a diver aims at it).
 export function moveEnemy(enemy, player, dt) {
@@ -71,9 +76,8 @@ export function moveEnemy(enemy, player, dt) {
     return;
   }
   if (enemy.type === 'weaver') {
-    const phase = (enemy.age - enemy.swingFrom) * WEAVE.frequency;
-    enemy.x = enemy.centre + WEAVE.amplitude * Math.sin(phase);
-    enemy.vx = WEAVE.amplitude * WEAVE.frequency * Math.cos(phase); // so the scene can bank it into the swing
+    enemy.x = enemy.centre + swing(enemy);
+    enemy.vx = swingSpeed(enemy); // so the scene can bank it into the swing
   } else if (enemy.type === 'diver') {
     if (!enemy.diving) { // its first move: it's just showing up
       enemy.diving = true;
@@ -91,20 +95,22 @@ export function moveEnemy(enemy, player, dt) {
 }
 
 // Moves an enemy along its path at its speed, heading the way the path goes (the scene points it
-// that way). At the end it leaves the path, flying on as the path last went; a weaver swings from
-// there, around where it is, so it doesn't jump.
+// that way); a weaver swings to either side of it. At the end it leaves the path, flying on as the
+// path last went: heading down, a weaver's swing is already side to side, so it goes on unbroken.
 function followPath(enemy, dt) {
-  const speed = Math.hypot(enemy.vx, enemy.vy);
+  const { speed, path } = enemy;
   enemy.along += speed * dt;
-  const { x, y, dx, dy } = pathPoint(enemy.path, enemy.along, onPath);
-  enemy.x = x;
-  enemy.y = y;
-  enemy.vx = dx * speed;
-  enemy.vy = dy * speed;
-  if (enemy.along < enemy.path.length) return;
+  const { x, y, dx, dy } = pathPoint(path, enemy.along, onPath);
+  const weaves = enemy.type === 'weaver';
+  const aside = weaves ? swing(enemy) : 0; // along (-dy, dx), square to the path
+  const asideSpeed = weaves ? swingSpeed(enemy) : 0;
+  enemy.x = x - dy * aside;
+  enemy.y = y + dx * aside;
+  enemy.vx = dx * speed - dy * asideSpeed;
+  enemy.vy = dy * speed + dx * asideSpeed;
+  if (enemy.along < path.length) return;
   enemy.path = null;
   enemy.centre = x;
-  enemy.swingFrom = enemy.age;
 }
 
 // Turns an enemy's velocity toward `player` by at most `maxTurn` radians, keeping its speed.
@@ -120,9 +126,10 @@ function steer(enemy, player, maxTurn) {
 }
 
 // Counts down an enemy's fire timer by dt; when it runs out with the enemy over the field (`halfW`
-// and `halfH` its half sizes: not still coming in, above it or to a side), returns the shot it fires (rare enough that a new object is fine), else null. A plain
-// shot straight down for most; a heavy fires a missile at the player (more damage, damage.js).
-// Enemies that never fire keep fireIn at Infinity.
+// and `halfH` its half sizes: not still coming in, above it or to a side), returns the shot it
+// fires (rare enough that a new object is fine), else null. A plain shot straight down for most; a
+// heavy fires a missile at the player (more damage, damage.js). Enemies that never fire keep
+// fireIn at Infinity.
 export function enemyFire(enemy, player, dt, random, halfW, halfH) {
   enemy.fireIn -= dt;
   if (enemy.fireIn > 0 || enemy.y >= halfH || Math.abs(enemy.x) >= halfW) return null;

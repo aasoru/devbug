@@ -1,7 +1,7 @@
 // Sky Raid's side entries, without React or 3D: the curves a wave can fly in on from the side of
 // the field instead of the top (waves.js). Each ship in it flies the same curve, one behind
 // another, at its type's cruising speed; at the end of the curve it goes back to its own way of
-// flying (enemies.js): a weaver starts swinging where it is, a diver starts chasing.
+// flying (enemies.js): a diver starts chasing. A weaver swings all along, to either side of it.
 //   hook  — in from the side near the top, curving round to fly down the field at x
 //   sweep — in from one side, across the field in a dip down to `low`, and out by the other
 //   loop  — in from the side, once round a loop near the top, then down the field
@@ -14,7 +14,9 @@ const START = HALF_W + 2; // how far out to the side a ship starts (and a sweep 
 const TOP = 5; // the height a ship comes in at, unless the wave says otherwise
 const HOOK_DROP = 2.5; // how far a hook falls while it turns down
 const LOOP_RADIUS = 1.6;
-const SAMPLES = 32; // points per curve: a ship moves well under one sample per frame's step
+// Points per curve. Fine enough that the heading turns by a degree or two at each: a weaver swings
+// square to it, so a coarse one would make it jerk.
+const SAMPLES = 256;
 // A short straight piece at the end of a curve that turns down: the last chord of a sampled
 // curve is a few degrees off its true heading, and a ship flies on the way the path last went.
 const TAIL = 0.5;
