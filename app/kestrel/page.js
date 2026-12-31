@@ -9,7 +9,8 @@ export const metadata = { title: 'Kestrel — devbug', robots: { index: false, f
 export default function KestrelPage() {
   return (
     <div>
-      <Card variant="page">
+      {/* Wider than a tool's: the game is, too. */}
+      <Card variant="page" className="max-w-6xl">
         <ToolTitle href="/kestrel">Kestrel</ToolTitle>
         <div className="py-4" />
         <CardDescription>

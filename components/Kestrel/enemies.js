@@ -18,25 +18,25 @@ const FIXED = [GROUND_SPEED, GROUND_SPEED];
 const BOSS_FAN = 1.1; // rad: how wide the boss's fan opens
 
 export const ENEMIES = {
-  scout: { surface: 'air', radius: 0.42, hp: 5, speed: [4, 4], pay: 450, ram: 6, guns: [] },
-  fighter: { surface: 'air', radius: 0.48, hp: 10, speed: [3, 3], pay: 850, ram: 10, guns: [{ every: [1.3, 2.1], kind: 'shot' }] },
-  hunter: { surface: 'air', radius: 0.42, hp: 7, speed: [5.2, 5.2], pay: 800, ram: 12, guns: [], chases: 1.6 },
+  scout: { surface: 'air', radius: 0.42, hp: 5, speed: [4, 4], pay: 450, ram: 4, guns: [] },
+  fighter: { surface: 'air', radius: 0.48, hp: 10, speed: [3, 3], pay: 850, ram: 7, guns: [{ every: [1.6, 2.6], kind: 'shot' }] },
+  hunter: { surface: 'air', radius: 0.42, hp: 7, speed: [5.2, 5.2], pay: 800, ram: 8, guns: [], chases: 1.6 },
   bomber: {
-    surface: 'air', radius: 0.9, hp: 55, speed: [1.2, 1.2], pay: 4_000, ram: 20,
-    guns: [{ every: [1.5, 2], kind: 'shot', aimed: true, count: 3, fan: 0.5 }],
+    surface: 'air', radius: 0.9, hp: 55, speed: [1.2, 1.2], pay: 4_000, ram: 14,
+    guns: [{ every: [1.9, 2.5], kind: 'shot', aimed: true, count: 3, fan: 0.5 }],
   },
-  boat: { surface: 'ground', radius: 0.6, hp: 24, speed: FIXED, pay: 1_800, guns: [{ every: [1.5, 2.3], kind: 'shot', aimed: true }] },
-  tank: { surface: 'ground', radius: 0.42, hp: 16, speed: FIXED, pay: 1_200, guns: [{ every: [1.8, 2.8], kind: 'shot', aimed: true }] },
-  flak: { surface: 'ground', radius: 0.52, hp: 22, speed: FIXED, pay: 1_700, guns: [{ every: [1.6, 2.4], kind: 'shot', aimed: true, count: 2, fan: 0.22 }] },
+  boat: { surface: 'ground', radius: 0.6, hp: 24, speed: FIXED, pay: 1_800, guns: [{ every: [1.9, 2.9], kind: 'shot', aimed: true }] },
+  tank: { surface: 'ground', radius: 0.42, hp: 16, speed: FIXED, pay: 1_200, guns: [{ every: [2.3, 3.5], kind: 'shot', aimed: true }] },
+  flak: { surface: 'ground', radius: 0.52, hp: 22, speed: FIXED, pay: 1_700, guns: [{ every: [2, 3], kind: 'shot', aimed: true, count: 2, fan: 0.22 }] },
   silo: { surface: 'structure', radius: 0.6, hp: 28, speed: FIXED, pay: 2_400, guns: [] },
   hangar: { surface: 'structure', radius: 0.72, hp: 40, speed: FIXED, pay: 3_200, guns: [] },
   boss: {
-    surface: 'air', radius: 1.35, hp: 600, speed: [1.8, 1.8], pay: 30_000, ram: 28, hovers: 4.1,
+    surface: 'air', radius: 1.35, hp: 600, speed: [1.8, 1.8], pay: 30_000, ram: 20, hovers: 3.6,
     guns: [
-      { every: [0.9, 1.1], kind: 'shot', aimed: true, x: -1.1 },
-      { every: [0.9, 1.1], kind: 'shot', aimed: true, x: 1.1 },
-      { every: [2.6, 3], kind: 'shot', count: 7, fan: BOSS_FAN },
-      { every: [3.6, 4.4], kind: 'missile', count: 2, fan: 0.5 },
+      { every: [1, 1.3], kind: 'shot', aimed: true, x: -1.1 },
+      { every: [1, 1.3], kind: 'shot', aimed: true, x: 1.1 },
+      { every: [3, 3.5], kind: 'shot', count: 7, fan: BOSS_FAN },
+      { every: [4.2, 5.1], kind: 'missile', count: 2, fan: 0.5 },
     ],
   },
 };
@@ -47,7 +47,7 @@ export const inTheAir = (enemy) => ENEMIES[enemy.type].surface === 'air';
 
 export const SHOT_SPEED = { shot: 5.5, missile: 4.2 };
 const HOLD = 1.5; // it doesn't fire once it's less than this above the plane: nothing comes from behind
-const HOVER = { reach: 2.6, sweep: 0.55 }; // units to each side, rad/s
+const HOVER = { reach: 6, sweep: 0.42 }; // units to each side, rad/s
 export const FLASH = 0.09; // s it shows it was hit
 
 const between = (random, [min, max]) => min + random() * (max - min);

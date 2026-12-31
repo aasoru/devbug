@@ -1,4 +1,4 @@
-import { test, expect, GAME_LOAD, meetFirstWave } from './fixtures.js';
+import { test, expect, GAME_LOAD, meetFirstWave, SMALL_WINDOW } from './fixtures.js';
 
 const game = (page) => page.getByRole('application', { name: /Kestrel/ });
 const seconds = async (page) => {
@@ -17,6 +17,8 @@ const open = async (page, pilot) => {
 };
 
 test.describe('Kestrel', () => {
+  test.use({ viewport: SMALL_WINDOW });
+
   test('is linked from nowhere and asks not to be indexed', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('a[href="/kestrel"]')).toHaveCount(0);
@@ -101,6 +103,41 @@ test.describe('Kestrel', () => {
     await expect(page.getByTestId('kestrel-pilot')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'New pilot' })).toHaveCount(0);
   });
+
+  test('is wider than tall, and full screen from its menu', async ({ page }) => {
+    await open(page);
+    const { width, height } = await game(page).boundingBox();
+    expect(width).toBeGreaterThan(height * 1.5);
+    await page.getByRole('button', { name: 'Full screen' }).click();
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement?.getAttribute('role'))).toBe('application');
+    await expect(page.getByRole('button', { name: 'Full screen' })).toHaveCount(0); // it already is
+  });
+
+  test('a phone held upright is asked to turn, and can be played as it is', async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await open(page);
+    await expect(page.getByText('Turn your phone')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Hangar' })).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(page.getByText('Turn your phone')).toBeHidden();
+    await context.close();
+  });
+
+  // Spanish has the longest labels.
+  for (const [frame, width, height] of [['desktop', 1280, 900], ['phone, sideways', 844, 390], ['phone, upright', 390, 844]]) {
+    test(`every button in the hangar stays inside its card (${frame})`, async ({ browser }) => {
+      const context = await browser.newContext({ locale: 'es-ES', viewport: { width, height } });
+      const page = await context.newPage();
+      await open(page);
+      await page.getByRole('button', { name: 'Hangar' }).click();
+      const spilling = await game(page).getByRole('listitem').getByRole('button').evaluateAll((buttons) => (
+        buttons.filter((button) => button.getBoundingClientRect().right > button.closest('li').getBoundingClientRect().right).length
+      ));
+      expect(spilling).toBe(0);
+      await context.close();
+    });
+  }
 
   test('speaks Spanish to whoever does', async ({ browser }) => {
     const context = await browser.newContext({ locale: 'es-ES' });

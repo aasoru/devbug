@@ -27,7 +27,7 @@ function Item({ t, item, has, onBuy, onSell }) {
         </span>
         <span className="text-xs text-white/80">{t('itemInfo', item)}</span>
       </span>
-      <span className="flex gap-2">
+      <span className="flex flex-wrap gap-2">
         <Button variant="secondary" size="sm" className="flex-1" aria-label={t('buyLabel', name, priceOf(item))} aria-describedby={id} onClick={onBuy}>
           {t('buy', priceOf(item))}
         </Button>
@@ -45,7 +45,7 @@ function Item({ t, item, has, onBuy, onSell }) {
 // flying or back to the menu. Only the list scrolls: the credits and what just happened (a
 // status line, so screen readers hear it too) are always in sight, and never over a button with
 // the focus. Always dark, whatever the site's theme, so its buttons take the dark theme's colours. onGrant: only in development, free credits to try things with.
-export function Shop({ t, pilot, changePilot, wide, onTakeOff, onBack, onGrant }) {
+export function Shop({ t, pilot, changePilot, onTakeOff, onBack, onGrant }) {
   const [said, say] = useState('');
 
   const purchase = (item) => {
@@ -60,24 +60,24 @@ export function Shop({ t, pilot, changePilot, wide, onTakeOff, onBack, onGrant }
   };
 
   return (
-    <div className="dark absolute inset-0 flex flex-col items-center gap-3 bg-black/85 p-4 text-white">
-      <div className="text-center">
+    <div className="dark absolute inset-0 @container flex flex-col gap-3 bg-black/85 p-3 text-white">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <h2 className="text-2xl font-bold">{t('hangar')}</h2>
-        <p data-testid="kestrel-credits" className="font-semibold">{t('credits', pilot.credits)}</p>
         <p role="status" data-testid="kestrel-shop-said" className="min-h-5 text-sm">{said}</p>
+        <p data-testid="kestrel-credits" className="font-semibold">{t('credits', pilot.credits)}</p>
       </div>
       <ul
         ref={focusFirstControl}
-        className={twMerge('grid min-h-0 w-full max-w-sm flex-1 auto-rows-min gap-2 overflow-y-auto p-1', wide && 'max-w-3xl grid-cols-2')}
+        className="grid min-h-0 flex-1 auto-rows-min gap-2 overflow-y-auto p-1 @lg:grid-cols-2 @5xl:grid-cols-3"
       >
         {[...Object.keys(SUPPLIES), ...FOR_SALE].map((item) => (
           <Item key={item} t={t} item={item} has={stockOf(pilot, item).has} onBuy={() => purchase(item)} onSell={() => sale(item)} />
         ))}
       </ul>
-      <div className="flex w-full max-w-sm flex-wrap justify-center gap-2">
+      <div className="mx-auto flex w-full max-w-md gap-2">
         <Button variant="secondary" className="flex-1" onClick={onBack}>{t('back')}</Button>
         <Button className="flex-1" onClick={onTakeOff}>{t('takeOff')}</Button>
-        {onGrant && <Button variant="secondary" size="sm" lang="en" onClick={onGrant}>Debug: +250,000</Button>}
+        {onGrant && <Button variant="secondary" lang="en" onClick={onGrant}>Debug: +250,000</Button>}
       </div>
     </div>
   );

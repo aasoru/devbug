@@ -9,6 +9,7 @@ export const TERRAINS = [
       trunk: '#4a3424', crown: '#1c4a2a', walls: '#6d6557', roof: '#4b3a2c', barracksWalls: '#4a5243', barracksRoof: '#343d2e', rock: '#55524c',
     },
     fields: 0.35,
-    mix: { tree: 170, house: 12, barracks: 12, rock: 30 },
+    mix: { tree: 230, house: 16, barracks: 18, rock: 44 },
+    near: 13, // the field is wide
   },
 ];

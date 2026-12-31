@@ -1,5 +1,7 @@
 // What every menu over a game is made of.
 
+import { twMerge } from 'tailwind-merge';
+
 // The layer a menu (or a panel) sits on, over the whole frame.
 export const MenuLayer = ({ children }) => (
   <div className="absolute inset-0 flex overflow-y-auto bg-black/60 p-6 text-center text-white">
@@ -10,5 +12,5 @@ export const MenuLayer = ({ children }) => (
 );
 
 export const Title = ({ children }) => <h2 className="text-2xl font-bold">{children}</h2>;
-// Its buttons, one under another.
-export const Actions = ({ children }) => <div className="flex w-48 flex-col gap-2">{children}</div>;
+// Its buttons, one under another, or as `className` lays them out.
+export const Actions = ({ className, children }) => <div className={twMerge('flex w-48 flex-col gap-2', className)}>{children}</div>;

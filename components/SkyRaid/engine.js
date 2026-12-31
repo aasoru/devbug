@@ -9,7 +9,7 @@
 // Each step also lists what happened in it (game.events: shots, blasts, hits) for the sound.
 
 import { prune, touching } from '@/components/shooter/bodies';
-import { HALF_H, HALF_W } from '@/components/shooter/field';
+import { FIELD, HALF_H, HALF_W } from './field';
 import { movePlayer } from '@/components/shooter/flight';
 import { makeRandom } from '@/components/shooter/random';
 import { bossFire, makeBoss, moveBoss, ramBoss, shootBoss, touchingBoss, turretsDown } from './boss';
@@ -52,7 +52,7 @@ export const RULES = {
 };
 
 // How the plane flies (flight.js).
-const FLIGHT = { speed: RULES.playerSpeed, response: RULES.playerResponse, arrive: RULES.playerArrive, radius: RULES.playerRadius };
+const FLIGHT = { speed: RULES.playerSpeed, response: RULES.playerResponse, arrive: RULES.playerArrive, radius: RULES.playerRadius, field: FIELD };
 
 // The plane before any upgrade (progress.js makes the upgraded one): its full health, how much
 // faster than RULES.shotEvery it fires, whether every level starts with the shield up, and what

@@ -19,6 +19,7 @@ import { BossShip } from './BossShip';
 import { EnemyFleet } from './EnemyFleet';
 import { BLAST_LOOKS } from './blastLooks';
 import { blastLife, RULES, stepGame } from './engine';
+import { FIELD } from './field';
 import { terrainFor } from './lands';
 import { PlayerShip } from './models/PlayerShip';
 import { makePowerUpModels, POWER_UP_COLORS } from './models/powerUpModels';
@@ -38,7 +39,7 @@ const input = { x: 0, y: 0, target: null, fire: false };
 // HUD shows them). `level` sets the backdrop: its sky, or its land (terrain.js). `wide`: the frame
 // is wide (useWideFrame), which the camera's framing follows.
 export function Scene({ game, playing, level, wide, keys, autoFire, sound, onChange }) {
-  useFieldCamera(wide, TILTED);
+  useFieldCamera(TILTED[wide ? 'wide' : 'tall'], FIELD);
   const plane = useRef(null);
   // For the plane's jets, shield bubble and hit effects: s since the shield last broke and since
   // damage last got through (game time: they freeze with the game).
@@ -148,7 +149,7 @@ export function Scene({ game, playing, level, wide, keys, autoFire, sound, onCha
   return (
     <>
       <Lighting />
-      <Backdrop game={game} playing={playing} calm={calm} level={level} land={terrainFor(level)} />
+      <Backdrop game={game} field={FIELD} playing={playing} calm={calm} level={level} land={terrainFor(level)} />
       <PlayerShip ref={plane} calm={calm} status={status} />
       <EnemyFleet ref={fleet} />
       <BossShip ref={boss} />

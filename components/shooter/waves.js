@@ -21,7 +21,6 @@
 // being further back is coming in later. Targets on the ground are written the same way, always in
 // from the top: they come with the land, at its speed.
 
-import { HALF_H } from './field';
 import { makePath } from './paths';
 
 // The speed a wave flies a type at, from the type's { speed: [min, max] }: the middle of its range,
@@ -60,30 +59,31 @@ export const FORMATIONS = {
 };
 
 // A side entry's ships: one behind another on the same path (one object, shared), starting where it does.
-function train(wave, speed, pace) {
-  const path = makePath(wave.path, wave);
+function train(wave, speed, pace, field) {
+  const path = makePath(wave.path, wave, field);
   const [x, y] = path.points[0];
   const gap = wave.gap ?? TRAIN_GAP;
   return Array.from({ length: wave.count }, (_, i) => ({ at: wave.at + (i * gap) / (speed * pace), type: wave.type, x, y, speed, path }));
 }
 
-// types: the game's kinds of enemy, by name, each with at least its { speed, radius, ground }.
+// types: the game's kinds of enemy, by name, each with at least its { speed, radius, ground }; field:
+// the game's (field.js).
 // Returns schedule(script, pace): a level's script → every ship it sends, { at, type, x, y, speed,
 // path }, in the order they come in: a wave from the top brings its ships in just above the field
 // (path null). pace: how much faster than `speed` they'll be flown (the ground's targets never
 // are): the waves come when the script says all the same, but the ships in one come closer
 // together in time, so they keep their distances.
-export const makeScheduler = (types) => (script, pace = 1) =>
+export const makeScheduler = (types, field) => (script, pace = 1) =>
   script
     .flatMap((wave) => {
       const speed = cruiseSpeed(types[wave.type]);
       const haste = types[wave.type].ground ? 1 : pace;
-      if (wave.path) return train(wave, speed, pace);
+      if (wave.path) return train(wave, speed, pace, field);
       return FORMATIONS[wave.formation](wave).map(({ dx, back, type = wave.type }) => ({
         at: wave.at + back / (speed * haste),
         type,
         x: (wave.x ?? 0) + dx,
-        y: HALF_H + types[type].radius,
+        y: field.halfH + types[type].radius,
         speed,
         path: null,
       }));

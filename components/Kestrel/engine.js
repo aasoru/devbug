@@ -5,7 +5,7 @@
 // happened in it (game.events), for the sound and the effects.
 
 import { prune, touching } from '@/components/shooter/bodies';
-import { HALF_H, HALF_W } from '@/components/shooter/field';
+import { FIELD, HALF_H, HALF_W } from './field';
 import { movePlayer } from '@/components/shooter/flight';
 import { makeRandom } from '@/components/shooter/random';
 import { blastLife, hurtEnemy, hurtPlayer, onField } from './damage';
@@ -16,7 +16,7 @@ import { MAX_BOMBS } from './pilot';
 import { recharge } from './shield';
 import { selectFrom, WEAPONS } from './weapons';
 
-export const FLIGHT = { speed: 11, response: 0.08, arrive: 2.5, radius: PLAYER.radius };
+export const FLIGHT = { speed: 13, response: 0.08, arrive: 2.5, radius: PLAYER.radius, field: FIELD };
 const DAMAGE = { shot: 4, missile: 11 }; // the enemies' shots
 // Flying into something: it costs its `ram` at once, and then, while they grind together, this much
 // a second each way (the plane is a weapon too: small ones don't last a frame).

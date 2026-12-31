@@ -5,7 +5,6 @@ import { useFrame } from '@react-three/fiber';
 
 import { Backdrop } from '@/components/shooter/Backdrop';
 import { Explosions } from '@/components/shooter/Explosions';
-import { OVERHEAD } from '@/components/shooter/framing';
 import { useFieldCamera } from '@/components/shooter/hooks/useFieldCamera';
 import { usePointerTarget } from '@/components/shooter/hooks/usePointerTarget';
 import { usePrefersReducedMotion } from '@/components/shooter/hooks/usePrefersReducedMotion';
@@ -16,6 +15,8 @@ import { BLAST_LOOKS } from './blastLooks';
 import { blastLife } from './damage';
 import { EnemyFleets } from './EnemyFleets';
 import { FLIGHT, stepGame } from './engine';
+import { FIELD } from './field';
+import { OVERHEAD } from './framing';
 import { Jet } from './models/Jet';
 import { makePickupModels, PICKUP_COLORS } from './models/pickupModels';
 import { Ray } from './Ray';
@@ -34,8 +35,8 @@ const readings = {}; // what the HUD would show now (reused)
 // the keys (`keys`: { x, y, fire }) or the pointer, firing on its own if `autoFire`, and with the
 // orders given since the last frame (takeOrders(): { select, bomb }); plays the step's sounds and
 // reports what the HUD shows (onChange) only when it changes.
-export function Scene({ game, takeOrders, playing, wide, keys, autoFire, sound, onChange }) {
-  useFieldCamera(wide, OVERHEAD);
+export function Scene({ game, takeOrders, playing, keys, autoFire, sound, onChange }) {
+  useFieldCamera(OVERHEAD, FIELD);
   const pointer = usePointerTarget(playing);
   const calm = usePrefersReducedMotion();
   const plane = useRef(null);
@@ -83,7 +84,7 @@ export function Scene({ game, takeOrders, playing, wide, keys, autoFire, sound, 
   return (
     <>
       <Lighting />
-      <Backdrop game={game} playing={playing} calm={calm} level={1} land={0} terrains={TERRAINS} />
+      <Backdrop game={game} field={FIELD} playing={playing} calm={calm} level={1} land={0} terrains={TERRAINS} />
       <Sea game={game} />
       <Jet ref={plane} calm={calm} hurt={hurt} />
       <EnemyFleets ref={fleets} />

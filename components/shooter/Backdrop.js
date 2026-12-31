@@ -4,7 +4,6 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Color, EdgesGeometry, PlaneGeometry, Shape, ShapeGeometry } from 'three';
 
-import { FIELD } from './field';
 import { Ground } from './Ground';
 import { Space } from './Space';
 import { TERRAINS } from './terrain';
@@ -13,33 +12,34 @@ import { TERRAINS } from './terrain';
 // past (terrain.js), the field's edge, and a shade over everything outside it (in a wide full
 // screen the backdrop goes far past the field). Going from space to land or back, the backdrop
 // dims to dark, changes and comes back, rather than cutting: the ships stay in sight throughout.
-// The field's edge takes each level's colour, fading when a level starts. `land`: the index in
+// The field's edge takes each level's colour, fading when a level starts. `field`: the game's
+// (field.js). `land`: the index in
 // `terrains` of the land to fly over, or null for space.
 
-const OUTSIDE = { width: 60, height: 40, bottom: -16 }; // wider than any screen at the field's depth
+const OUTSIDE = { width: 90, height: 100, bottom: -40 }; // past any screen at the field's depth, a wide field on an upright phone too
 const EDGES = ['#38bdf8', '#22d3ee', '#fb923c', '#34d399', '#fbbf24', '#e879f9'].map((hex) => new Color(hex)); // per level
 const EDGE_FADE = 0.6; // s: how quickly its colour follows
 const DARK = '#020617';
 const DIM = { out: 0.45, back: 0.9 }; // s: to dark, and back, when the backdrop changes
 
-function makeGeometries() {
+function makeGeometries({ width, height }) {
   // Everything but the field: a big rectangle with the field cut out of it.
   const outside = new Shape();
   outside.moveTo(-OUTSIDE.width / 2, OUTSIDE.bottom).lineTo(OUTSIDE.width / 2, OUTSIDE.bottom)
     .lineTo(OUTSIDE.width / 2, OUTSIDE.bottom + OUTSIDE.height).lineTo(-OUTSIDE.width / 2, OUTSIDE.bottom + OUTSIDE.height);
   const field = new Shape();
-  const w = FIELD.width / 2;
-  const h = FIELD.height / 2;
+  const w = width / 2;
+  const h = height / 2;
   field.moveTo(-w, -h).lineTo(-w, h).lineTo(w, h).lineTo(w, -h);
   outside.holes.push(field);
   return {
     shade: new ShapeGeometry(outside),
-    edge: new EdgesGeometry(new PlaneGeometry(FIELD.width, FIELD.height)),
+    edge: new EdgesGeometry(new PlaneGeometry(width, height)),
   };
 }
 
-export function Backdrop({ game, playing, calm, level, land, terrains = TERRAINS }) {
-  const geometries = useMemo(() => makeGeometries(), []);
+export function Backdrop({ game, field, playing, calm, level, land, terrains = TERRAINS }) {
+  const geometries = useMemo(() => makeGeometries(field), [field]);
   const space = useRef(null);
   const ground = useRef(null);
   const veil = useRef(null);

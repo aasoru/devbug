@@ -24,11 +24,17 @@ export { expect };
 // than an expectation's usual 5 s.
 export const GAME_LOAD = { timeout: 15_000 };
 
-// In Kestrel, flies up to meet the first planes, in the way of one of them: a plane with hardly any
-// shield goes down in a few seconds. (Drawn by software, the game runs slower than the clock.)
+// For tests that play: they draw by software, several at once, and with a desktop's worth of pixels
+// a game runs many times slower than the clock.
+export const SMALL_WINDOW = { width: 800, height: 500 };
+
+// In Kestrel, flies up to the top of the field, where the first planes come in and before the shield
+// has recharged enough to take the blow: a plane with hardly any goes down in the fourth second, or
+// in the eighth if it gets there late, as it's also in the way of the next ones. Best in a SMALL_WINDOW.
 export const meetFirstWave = async (page) => {
   const { x, y, width, height } = await page.getByRole('application', { name: /Kestrel/ }).boundingBox();
-  await page.mouse.move(x + width * 0.28, y + height * 0.33);
+  const unit = height * 0.076; // one of the field's
+  await page.mouse.move(x + width / 2 - 6 * unit, y + height / 2 - 5 * unit);
 };
 
 // What the user should see for each tool, written out here on purpose (not read from

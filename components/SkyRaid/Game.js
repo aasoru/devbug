@@ -88,7 +88,7 @@ export default function Game() {
       role="application"
       lang={settings.language}
       aria-label={t('gameLabel')}
-      className={frameClasses(screen)}
+      className={frameClasses('tall', screen)}
     >
       {/* The camera's framing follows the frame's shape (useFieldCamera); it starts as a tall one. */}
       <Canvas camera={{ position: TILTED.tall.position, fov: 45 }} dpr={[1, 2]} frameloop={phase === 'playing' ? 'always' : 'demand'}>

@@ -1,7 +1,7 @@
 // What a hit does in Kestrel, to an enemy or to the plane, without React or 3D: energy lost, what
 // goes down and what it leaves behind. All of it changes the game (engine.js) in place.
 
-import { HALF_H, HALF_W } from '@/components/shooter/field';
+import { HALF_H, HALF_W } from './field';
 import { ENEMIES, FLASH } from './enemies';
 import { takeDamage } from './shield';
 

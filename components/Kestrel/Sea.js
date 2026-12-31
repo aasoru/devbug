@@ -4,7 +4,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { PlaneGeometry, ShapeGeometry } from 'three';
 
-import { HALF_H } from '@/components/shooter/field';
+import { HALF_H } from './field';
 import { merge, outline } from '@/components/shooter/models/parts';
 import { sink } from '@/components/shooter/perspective';
 import { makeRandom } from '@/components/shooter/random';
@@ -19,7 +19,7 @@ const WIDTH = 60;
 const LENGTH = 70; // enough for the longest stretch of sea before a shore
 const STEP = 0.4; // units between the points of the shoreline
 const COLORS = { sand: '#5b4f38', foam: '#7f9ba6', water: '#0c2c40', crest: '#1b4a61' };
-const CRESTS = 420;
+const CRESTS = 700;
 
 // The shoreline's height at x: a few waves of different lengths, so it never looks regular.
 const wave = (x) => 0.35 * Math.sin(x * 0.55) + 0.2 * Math.sin(x * 1.3 + 1) + 0.08 * Math.sin(x * 3.1);
@@ -37,7 +37,7 @@ function makeSea() {
   const random = makeRandom(5);
   const crests = Array.from({ length: CRESTS }, () => {
     const width = 0.25 + random() * 0.6;
-    return [new PlaneGeometry(width, 0.035).translate((random() - 0.5) * 30, -1 - random() * (LENGTH - 2), 0.006), COLORS.crest];
+    return [new PlaneGeometry(width, 0.035).translate((random() - 0.5) * 48, -1 - random() * (LENGTH - 2), 0.006), COLORS.crest];
   });
   return merge([
     [sheet(0.7), COLORS.sand],

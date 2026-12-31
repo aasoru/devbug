@@ -29,13 +29,14 @@ const CLUSTER = { trees: 8, spread: 1.6 }; // trees grow in clusters about this 
 const COMPOUND = { barracks: 3, gap: 1.25 }; // barracks stand in rows, this far apart
 const TRIES = 40; // places tried for a piece (or a cluster, or a compound) before giving up on it
 // Most of a strip is outside the field, shaded and often off screen: more than half of the
-// scenery goes near the field, where it's seen.
+// scenery goes near the field, where it's seen: this far from the middle, unless the land says otherwise.
 const NEAR = { share: 0.6, half: 7 };
 
 // Colours: the bare ground, its fields (several shades), roads and their markings, and each
 // piece's (trunk + crown, walls + roof, stone). Dark and muted, never bright, so the ships, the
 // shots and the glows always stand out against it.
-// fields: the share of the strip that's fields; mix: how many of each piece a strip has.
+// fields: the share of the strip that's fields; mix: how many of each piece a strip has;
+// near: how far from the middle the field is seen to reach, if not as far as NEAR says.
 // Kept dark enough that every shot stands out at least 3:1 (WCAG 1.4.11), measured on screen.
 export const TERRAINS = [
   {
@@ -96,7 +97,7 @@ const between = (random, low, high) => low + random() * (high - low);
 // { roads: [{ x, width }] (along the strip), crossings: [{ y, width }] (across it),
 //   fields: [{ x, y, width, height, shade }] (centres; shade indexes colors.fields),
 //   pieces: [{ kind, x, y, angle, size }] }.
-export function layoutGround({ fields: fieldShare, mix, colors }, random) {
+export function layoutGround({ fields: fieldShare, mix, colors, near = NEAR.half }, random) {
   const { width, height } = GROUND;
   const half = width / 2;
   const side = random() < 0.5 ? -1 : 1;
@@ -150,7 +151,7 @@ export function layoutGround({ fields: fieldShare, mix, colors }, random) {
     return 0;
   };
   const anywhere = () => {
-    const reach = random() < NEAR.share ? NEAR.half : half;
+    const reach = random() < NEAR.share ? near : half;
     return { x: between(random, -reach, reach), y: between(random, 0, height) };
   };
   const size = () => between(random, 0.85, 1.15);

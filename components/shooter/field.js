@@ -1,6 +1,5 @@
-// The playfield, in world units: what a game's rules (its engine.js), the waves' paths (paths.js)
-// and the scene all measure by. Its own module so that the paths, which the levels build when
-// they load, needn't import the engine (the engine imports the levels).
-export const FIELD = { width: 10, height: 14 }; // x: -5..5, y: -7 (bottom) .. 7 (top)
-export const HALF_W = FIELD.width / 2;
-export const HALF_H = FIELD.height / 2;
+// A game's playfield, in world units: what its rules, the waves' paths (paths.js) and the scene all
+// measure by. Each game has its own (its field.js), apart from its engine so that the paths, which
+// its levels build when they load, needn't import the engine (the engine imports the levels).
+//   x from -halfW (left) to halfW, y from -halfH (bottom) to halfH (top)
+export const makeField = (width, height) => ({ width, height, halfW: width / 2, halfH: height / 2 });

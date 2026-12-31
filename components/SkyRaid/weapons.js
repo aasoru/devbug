@@ -10,7 +10,7 @@
 //   missiles — slow to reload and slow to fly, but where one strikes it bursts, and every ship
 //            around is hit as hard: made for ships close together, poor against a boss
 
-import { HALF_H, HALF_W } from '@/components/shooter/field';
+import { HALF_H, HALF_W } from './field';
 import { steer } from '@/components/shooter/steering';
 import { onTheGround } from './enemies';
 

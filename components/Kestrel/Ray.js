@@ -3,7 +3,7 @@
 import { useImperativeHandle, useRef } from 'react';
 import { AdditiveBlending } from 'three';
 
-import { HALF_H } from '@/components/shooter/field';
+import { HALF_H } from './field';
 import { WEAPONS } from './weapons';
 
 const NOSE = 0.6; // how far ahead of the plane's middle it starts

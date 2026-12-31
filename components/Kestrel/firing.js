@@ -2,13 +2,13 @@
 // its own pace, the ray and the bombs, and what they hit. All of it changes the game (engine.js) in place.
 
 import { touching } from '@/components/shooter/bodies';
-import { HALF_H } from '@/components/shooter/field';
+import { HALF_H } from './field';
 import { blowUp, hurtEnemy, onField } from './damage';
 import { ENEMIES } from './enemies';
 import { FULL, REGEN } from './shield';
 import { BUILT_IN, canHit, WEAPONS } from './weapons';
 
-export const PLAYER = { radius: 0.4, y: -5 };
+export const PLAYER = { radius: 0.4, y: -4.2 };
 export const SHOT_RADIUS = 0.12;
 export const BOMB = { damage: 50, every: 3 }; // to everything in sight; s between two
 

@@ -8,10 +8,8 @@
 // A path is a polyline sampled finely enough to look smooth, with the distance along it at each
 // point, so ships move along it at an even speed whatever the curve.
 
-import { HALF_W } from './field';
-
-const START = HALF_W + 2; // how far out to the side a ship starts (and a sweep leaves)
-const TOP = 5; // the height a ship comes in at, unless the wave says otherwise
+const OUT = 2; // how far off the field, to the side, a ship starts (and a sweep leaves)
+const BELOW_TOP = 2; // how far down from the field's top a ship comes in, unless the wave says otherwise
 const HOOK_DROP = 2.5; // how far a hook falls while it turns down
 const LOOP_RADIUS = 1.6;
 // Points per curve. Fine enough that the heading turns by a degree or two at each: a weaver swings
@@ -36,15 +34,16 @@ function bezier(p0, p1, p2, p3) {
 }
 
 // Each kind, drawn for a ship coming in from the left; one from the right is its mirror image.
-// `x` is where (in the mirrored frame) it ends up flying down; `y` the height it comes in at.
+// `x` is where (in the mirrored frame) it ends up flying down; `y` the height it comes in at,
+// `start` how far to the side it starts.
 const SHAPES = {
-  hook: ({ x, y }) => tail([[-START, y], ...bezier([-START, y], [x - 1, y], [x, y], [x, y - HOOK_DROP])]),
-  sweep: ({ y, low }) => {
+  hook: ({ x, y, start }) => tail([[-start, y], ...bezier([-start, y], [x - 1, y], [x, y], [x, y - HOOK_DROP])]),
+  sweep: ({ y, low, start }) => {
     // A symmetric dip whose lowest point (halfway, where the curve is at ¼ y + ¾ the handles' height) is `low`.
     const handles = (low - y / 4) / 0.75;
-    return [[-START, y], ...bezier([-START, y], [-START / 2, handles], [START / 2, handles], [START, y])];
+    return [[-start, y], ...bezier([-start, y], [-start / 2, handles], [start / 2, handles], [start, y])];
   },
-  loop: ({ x, y }) => {
+  loop: ({ x, y, start }) => {
     // Straight in to the top of the loop, then clockwise round it one and a quarter times: it
     // leaves from the loop's right side, heading down.
     const turns = 1.25;
@@ -53,7 +52,7 @@ const SHAPES = {
       const angle = Math.PI / 2 - ((i + 1) / steps) * turns * 2 * Math.PI;
       return [x + LOOP_RADIUS * Math.cos(angle), y - LOOP_RADIUS + LOOP_RADIUS * Math.sin(angle)];
     });
-    return tail([[-START, y], [x, y], ...round]);
+    return tail([[-start, y], [x, y], ...round]);
   },
 };
 
@@ -61,10 +60,10 @@ export const PATHS = Object.keys(SHAPES);
 
 // The path a wave flies: `kind` one of PATHS, `from` 'left' or 'right', `x` where a hook or a loop
 // turns down (for a loop, the loop's centre), `y` the height it comes in at, `low` the bottom of a
-// sweep's dip. → { kind, points: [[x, y]…], distances (along it, at each point), length }.
-export function makePath(kind, { from = 'left', x = 0, y = TOP, low = 1 } = {}) {
+// sweep's dip; `field` the game's (field.js). → { kind, points: [[x, y]…], distances (along it, at each point), length }.
+export function makePath(kind, { from = 'left', x = 0, y, low = 1 }, field) {
   const side = from === 'left' ? 1 : -1;
-  const points = SHAPES[kind]({ x: x * side, y, low }).map(([px, py]) => [px * side, py]);
+  const points = SHAPES[kind]({ x: x * side, y: y ?? field.halfH - BELOW_TOP, low, start: field.halfW + OUT }).map(([px, py]) => [px * side, py]);
   const distances = [0];
   for (let i = 1; i < points.length; i++) {
     distances.push(distances[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));

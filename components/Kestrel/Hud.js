@@ -11,7 +11,7 @@ const isNew = (pilot) => JSON.stringify(pilot) === JSON.stringify(newPilot());
 // comes in, a weapon is lost), and the screen the game is in (phase) or the panel open over it.
 // Plain HTML, so it's readable, keyboard-friendly and screen-reader friendly. `actions` holds the
 // handlers; `panelButtonRef(name)` goes on the button that opens a panel, so focus comes back to it.
-export function Hud({ t, phase, panel, settings, pilot, changePilot, hud, expanded, wide, actions, panelButtonRef }) {
+export function Hud({ t, phase, panel, settings, pilot, changePilot, hud, expanded, actions, panelButtonRef }) {
   const playing = phase === 'playing';
   const settingsRef = panelButtonRef('settings');
   const menu = panel === 'settings' ? (
@@ -19,7 +19,7 @@ export function Hud({ t, phase, panel, settings, pilot, changePilot, hud, expand
   ) : panel === 'newPilot' ? (
     <NewPilot t={t} onStartOver={actions.startOver} onKeep={actions.closePanel} />
   ) : phase === 'menu' ? (
-    <StartMenu t={t} pilot={pilot} isNew={isNew(pilot)} actions={actions} settingsRef={settingsRef} newPilotRef={panelButtonRef('newPilot')} />
+    <StartMenu t={t} expanded={expanded} pilot={pilot} isNew={isNew(pilot)} actions={actions} settingsRef={settingsRef} newPilotRef={panelButtonRef('newPilot')} />
   ) : phase === 'paused' ? (
     <PauseMenu t={t} actions={actions} settingsRef={settingsRef} />
   ) : phase === 'debrief' || phase === 'over' ? (
@@ -28,14 +28,14 @@ export function Hud({ t, phase, panel, settings, pilot, changePilot, hud, expand
 
   return (
     <>
-      {(playing || phase === 'paused') && <Readouts t={t} hud={hud} playing={playing} wide={wide} actions={actions} />}
+      {(playing || phase === 'paused') && <Readouts t={t} hud={hud} playing={playing} actions={actions} />}
       {/* Always there, so screen readers announce the notice when it changes. */}
       <div role="status" className="pointer-events-none absolute inset-x-0 top-1/3 px-4 text-center text-2xl font-bold text-white text-shadow-md text-shadow-black">
         {playing && hud.notice && t('notice', hud.notice, hud.lost && t('itemName', hud.lost))}
       </div>
       {menu && <MenuLayer>{menu}</MenuLayer>}
       {phase === 'hangar' && (
-        <Shop t={t} pilot={pilot} changePilot={changePilot} wide={wide} onTakeOff={actions.takeOff} onBack={actions.toMenu} onGrant={actions.grant} />
+        <Shop t={t} pilot={pilot} changePilot={changePilot} onTakeOff={actions.takeOff} onBack={actions.toMenu} onGrant={actions.grant} />
       )}
     </>
   );

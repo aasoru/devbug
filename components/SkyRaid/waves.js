@@ -3,5 +3,6 @@
 
 import { makeScheduler } from '@/components/shooter/waves';
 import { ENEMY_TYPES } from './enemies';
+import { FIELD } from './field';
 
-export const schedule = makeScheduler(ENEMY_TYPES);
+export const schedule = makeScheduler(ENEMY_TYPES, FIELD);
