@@ -6,12 +6,12 @@ import { Canvas } from '@react-three/fiber';
 import { twMerge } from 'tailwind-merge';
 
 import { useFullscreen } from '@/hooks/useFullscreen';
+import { FRAMINGS } from './framing';
 import { Hud } from './Hud';
 import { translator } from './i18n';
 import { keyAction } from './keys';
 import { Scene } from './Scene';
 import { useBestScore } from './hooks/useBestScore';
-import { FRAMINGS } from './hooks/useFieldCamera';
 import { useGameFlow } from './hooks/useGameFlow';
 import { useKeyboardControls } from './hooks/useKeyboardControls';
 import { usePageHidden } from './hooks/usePageHidden';
