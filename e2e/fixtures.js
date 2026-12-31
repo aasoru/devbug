@@ -36,11 +36,9 @@ export const TOOLS = [
   { path: '/mosaic', title: 'Mosaic', sidebar: 'Mosaic', card: 'Fit images of any size into a frame without cropping, with the least empty space.' },
 ];
 
-// Games: a section of their own in the menu and the home.
-export const GAMES = [
-  { path: '/sky-raid', title: 'Sky Raid', sidebar: 'Sky Raid', card: 'A tiny 3D shoot ’em up: fly, dodge and shoot down what comes.' },
+// Pages nothing links to: they work for whoever has the address.
+export const UNLISTED = [
+  { path: '/sky-raid', title: 'Sky Raid' },
 ];
 
-// Every page reachable from the menu and the home: tools, then games.
-export const PAGES = [...TOOLS, ...GAMES];
-
+export const EVERY_PAGE = [...TOOLS, ...UNLISTED];

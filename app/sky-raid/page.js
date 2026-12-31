@@ -2,7 +2,9 @@ import SkyRaid from '@/components/SkyRaid';
 import { ToolTitle } from '@/components/ToolTitle';
 import { Card, CardContent, CardDescription } from '@/components/ui/card';
 
-export const metadata = { title: 'Sky Raid — devbug' };
+// Unlisted for now: not in the menu, the home or the pages stored for offline use (shared/tools.js),
+// and kept out of search engines. Whoever has the address can play.
+export const metadata = { title: 'Sky Raid — devbug', robots: { index: false, follow: false } };
 
 export default function SkyRaidPage() {
   return (
