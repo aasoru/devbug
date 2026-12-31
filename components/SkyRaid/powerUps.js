@@ -14,7 +14,7 @@ export const POWER_UPS = {
   repair: { weight: 1 },
 };
 // The chance a downed enemy drops one: tougher enemies are better worth it; a boss always does.
-export const DROP_CHANCE = { dart: 0.06, weaver: 0.1, diver: 0.12, heavy: 0.5, boss: 1 };
+export const DROP_CHANCE = { dart: 0.06, weaver: 0.1, diver: 0.12, heavy: 0.5, turret: 0.12, depot: 0.12, boss: 1 };
 export const PICKUP = { radius: 0.4, fall: 1.5 }; // world units, units/s down the field
 export const REPAIR = 30; // health it gives back
 export const REPAIR_AT_FULL_POINTS = 1500; // worth a few enemies (enemies.js)

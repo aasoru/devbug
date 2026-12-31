@@ -91,7 +91,7 @@ export function Scene({ game, playing, level, wide, keys, autoFire, sound, onCha
   // Its missiles: the biggest of its shots, as they're the ones that burst.
   const rocketGeometry = useMemo(() => new ConeGeometry(ROCKET.radius, ROCKET.length, 8), []);
 
-  useFrame((_, delta) => {
+  useFrame(({ camera }, delta) => {
     const g = game.current;
     // The last input used wins: a key drops the pointer's target (the mouse takes over again
     // when it moves), so letting go of the key doesn't send the plane back to the mouse.
@@ -125,7 +125,7 @@ export function Scene({ game, playing, level, wide, keys, autoFire, sound, onCha
     status.current.shield = g.power.shield;
     // Gone once it's down; blinks while it's safe after damage got through (not after the shield held).
     plane.current.visible = g.wreck === 0 && (hurt >= RULES.invulnerableFor || Math.floor(hurt * 10) % 2 === 0);
-    fleet.current.draw(g.enemies);
+    fleet.current.draw(g.enemies, camera);
     boss.current.draw(g.boss, calm);
     beams.current.draw(g.boss, calm, g.time);
     blasts.current.draw(g.blasts, calm);
@@ -170,7 +170,7 @@ export function Scene({ game, playing, level, wide, keys, autoFire, sound, onCha
   return (
     <>
       <Lighting />
-      <Backdrop playing={playing} calm={calm} level={level} />
+      <Backdrop game={game} playing={playing} calm={calm} level={level} />
       <PlayerShip ref={plane} calm={calm} status={status} />
       <EnemyFleet ref={fleet} />
       <BossShip ref={boss} />

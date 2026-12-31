@@ -1,6 +1,7 @@
 import { ConeGeometry, CylinderGeometry } from 'three';
 
 import { ball, lathe, merge, mirror, plate } from './parts';
+import { makeTargetModels } from './targetModels';
 
 // The enemy ships, built from three.js pieces in code (no model files). Each type is two
 // geometries: a lit hull and the parts that glow (lights, engines, eyes), merged from coloured
@@ -72,4 +73,5 @@ function heavy() {
   };
 }
 
-export const makeEnemyModels = () => ({ dart: dart(), weaver: weaver(), diver: diver(), heavy: heavy() });
+// Every type in ENEMY_TYPES: the ships, and the targets on the ground.
+export const makeEnemyModels = () => ({ dart: dart(), weaver: weaver(), diver: diver(), heavy: heavy(), ...makeTargetModels() });

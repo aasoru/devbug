@@ -12,7 +12,7 @@ import { bossFire, makeBoss, moveBoss, ramBoss, shootBoss, touchingBoss, turrets
 import { beamOn } from './bossWeapons';
 import { absorb, MAX_HEALTH, RAM_HITS, worst } from './damage';
 import { BASE, DIFFICULTIES } from './difficulty';
-import { enemyAt, enemyFire, ENEMY_TYPES, HIT_FLASH, moveEnemy } from './enemies';
+import { enemyAt, enemyFire, ENEMY_TYPES, HIT_FLASH, moveEnemy, onTheGround } from './enemies';
 import { HALF_H, HALF_W } from './field';
 import { LEVEL_COUNT, levelWaves, LULL } from './levels';
 import { collect, maybeDrop, noPowers, PICKUP, SHIELD_GRACE, shotInterval, volley, wearOff } from './powerUps';
@@ -223,9 +223,11 @@ export function nextLevel(game) {
   else win(game);
 }
 
-// Level `level` starts: its waves, after a lull (and no boss, whatever was on).
+// Level `level` starts: its waves, after a lull (and no boss, whatever was on, nor anything on the
+// ground: the land goes, when debug skips a level halfway).
 export function startLevel(game, level) {
   game.boss = null;
+  prune(game.enemies, (enemy) => !onTheGround(enemy));
   game.level = level;
   game.stage = 'wave';
   game.stageTime = 0;
@@ -338,10 +340,11 @@ function shootTheBoss(game) {
 // hit if it's up, and goes; otherwise the attack's damage (damage.js) comes off health. Then a
 // moment of safety, shorter if the shield took it. At no health the plane goes down. A ram hurts
 // what's rammed too (RAM_HITS), so a small enemy goes down and a heavy or a boss takes a dent.
+// What's on the ground is flown over.
 function hitPlayer(game) {
   const { player } = game;
   const shot = game.enemyShots.find((s) => touching(s, RULES.shotRadius, player, RULES.playerRadius));
-  const enemy = game.enemies.find((e) => !e.down && touching(e, ENEMY_TYPES[e.type].radius, player, RULES.playerRadius));
+  const enemy = game.enemies.find((e) => !e.down && !onTheGround(e) && touching(e, ENEMY_TYPES[e.type].radius, player, RULES.playerRadius));
   const rammed = game.boss && touchingBoss(game.boss, player, RULES.playerRadius);
   const beam = game.boss && beamOn(game.boss, player, RULES.playerRadius);
   if (!shot && !enemy && !rammed && !beam) return;
@@ -415,7 +418,8 @@ export function stepGame(game, input = {}, rawDt = 0) {
     shot.y += shot.vy * dt * pace.speed;
   }
   for (const enemy of game.enemies) {
-    moveEnemy(enemy, player, dt * pace.speed); // the same moves, only faster: every curve keeps its shape
+    // The same moves, only faster: every curve keeps its shape. The ground passes at its own speed.
+    moveEnemy(enemy, player, onTheGround(enemy) ? dt : dt * pace.speed);
     const shot = enemyFire(enemy, player, dt * pace.fire, random, HALF_W, HALF_H);
     if (shot) game.enemyShots.push(shot);
   }

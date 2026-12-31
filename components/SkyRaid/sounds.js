@@ -49,7 +49,7 @@ export const SOUNDS = {
     { wave: 'sawtooth', from: 330, to: 330, duration: 0.3, volume: 0.06, at: 0.75 },
   ],
   blast: [{ wave: 'noise', from: 2400, to: 160, duration: 0.35, volume: 0.22 }],
-  bigBlast: [ // a heavy goes down
+  bigBlast: [ // a heavy goes down, or a depot's fuel up
     { wave: 'noise', from: 1800, to: 90, duration: 0.7, volume: 0.3 },
     { wave: 'sine', from: 110, to: 35, duration: 0.6, volume: 0.35 },
   ],
@@ -80,5 +80,5 @@ export function soundFor(event) {
   if (event.kind === 'player') return 'crash';
   if (event.kind === 'boss') return 'bossBlast';
   if (event.kind === 'burst') return 'burst';
-  return event.kind === 'heavy' ? 'bigBlast' : 'blast';
+  return event.kind === 'heavy' || event.kind === 'depot' ? 'bigBlast' : 'blast';
 }

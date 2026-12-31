@@ -3,6 +3,7 @@ import { createGame, nextLevel, RULES, stepGame } from '@/components/SkyRaid/eng
 import { FIELD } from '@/components/SkyRaid/field';
 import { enemyAt, ENEMY_TYPES, sideMargin } from '@/components/SkyRaid/enemies';
 import { LEVEL_COUNT, levelWaves, LULL } from '@/components/SkyRaid/levels';
+import { onGround } from '@/components/SkyRaid/terrain';
 
 const run = (game, seconds) => {
   for (let i = 0; i < Math.round(seconds * 60); i++) stepGame(game, {}, 1 / 60);
@@ -27,7 +28,7 @@ const finishBoss = (game) => {
   game.shots.push({ x: game.boss.x, y: game.boss.y, vx: 0, vy: RULES.shotSpeed, kind: 'twin' });
   stepGame(game, {}, 1 / 60);
 };
-const kinds = (level) => new Set(levelWaves(level).map((ship) => ship.type));
+const kinds = (level, ground = false) => new Set(levelWaves(level).map((ship) => ship.type).filter((type) => ENEMY_TYPES[type].ground === ground));
 
 describe('Sky Raid levels', () => {
   it('the campaign has ten levels; each of the first four brings in a new kind, then all of them mix', () => {
@@ -35,7 +36,21 @@ describe('Sky Raid levels', () => {
     expect(kinds(1)).toEqual(new Set(['dart']));
     expect(kinds(2)).toEqual(new Set(['dart', 'weaver']));
     expect(kinds(3)).toEqual(new Set(['dart', 'weaver', 'diver']));
-    for (let level = 4; level <= LEVEL_COUNT; level++) expect(kinds(level), `level ${level}`).toEqual(new Set(Object.keys(ENEMY_TYPES)));
+    for (let level = 4; level <= LEVEL_COUNT; level++) expect(kinds(level), `level ${level}`).toEqual(new Set(['dart', 'weaver', 'diver', 'heavy']));
+  });
+
+  it('only the levels over land have targets on the ground: depots first, turrets too from level 4', () => {
+    for (let level = 1; level <= LEVEL_COUNT; level++) {
+      const expected = !onGround(level) ? [] : level === 2 ? ['depot'] : ['depot', 'turret'];
+      expect(kinds(level, true), `level ${level}`).toEqual(new Set(expected));
+    }
+  });
+
+  it('leaving a level halfway (debug), what stands on its ground goes with the land; the ships stay', () => {
+    const game = playing(4);
+    game.enemies.push(enemyAt('turret', () => 0.5, 2, 3), enemyAt('dart', () => 0.5, 0, 3));
+    nextLevel(game);
+    expect(game.enemies.map((e) => e.type)).toEqual(['dart']);
   });
 
   it('every ship of every level flies on the field, side to side', () => {

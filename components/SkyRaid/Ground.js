@@ -5,21 +5,22 @@ import { useFrame } from '@react-three/fiber';
 
 import { makeRandom } from './engine';
 import { makeLand } from './models/groundModels';
-import { GROUND, layoutGround, TERRAINS } from './terrain';
+import { GROUND, GROUND_SPEED, layoutGround, TERRAINS } from './terrain';
+import { depthScale } from './perspective';
 import { wrap } from './starfield';
 
 // The lands under the field, for the levels over the ground (terrain.js). A land is laid out and
 // built the first time it's wanted, not before (a game that stays in space never builds one, and
 // a slow phone never builds five at once), then kept; only the one shown is drawn. A land is one
 // mesh for the ground and one instanced mesh per kind of scenery, so five draws however much
-// stands on it. It scrolls past, a little slower than the nearest stars (it lies deeper), and
-// only while the game plays; calm (reduced motion) scrolls it at a quarter speed. The backdrop
+// stands on it. It scrolls past by the game's own clock (so it stops when the game does), at the
+// speed that keeps the targets still on it, seen from the camera (perspective.js); calm (reduced
+// motion) scrolls it at a quarter of that, and the targets then slide over it. The backdrop
 // says which land to get ready (prepare(index): while it dims, so building it goes unseen) and
 // which to show (show(index), or show(null) for none).
 
 const Z = -4; // deeper than the stars: the ships fly well above it
 const BOTTOM = -9; // the strip's lowest point, just below what the camera sees at that depth
-const SPEED = 1.6;
 const CALM = 0.25;
 
 // A kind of scenery: every piece of it on the land, in one draw. Its matrices never change (the
@@ -53,12 +54,13 @@ function Land({ ref, index }) {
   );
 }
 
-export function Ground({ ref, playing, calm }) {
+export function Ground({ ref, game, calm }) {
   const [built, setBuilt] = useState([]); // the indexes of the lands built so far
   const strip = useRef(null);
   const asked = useRef(new Set()); // the same, at once: the backdrop asks every frame
   const lands = useRef([]); // index → its land's group, once built
   const scrolled = useRef(0);
+  const clock = useRef(0); // the game's time when last drawn
 
   useImperativeHandle(ref, () => {
     const build = (index) => {
@@ -75,10 +77,12 @@ export function Ground({ ref, playing, calm }) {
     };
   }, []);
 
-  useFrame((_, delta) => {
-    if (!playing) return;
-    scrolled.current += delta * (calm ? CALM : 1);
-    strip.current.position.y = BOTTOM - wrap(scrolled.current * SPEED, GROUND.height);
+  useFrame(({ camera }) => {
+    const { time } = game.current;
+    const passed = Math.max(0, time - clock.current); // a new game's clock starts over: the land stays put
+    clock.current = time;
+    scrolled.current += passed * GROUND_SPEED * depthScale(camera.position.z, Z) * (calm ? CALM : 1);
+    strip.current.position.y = BOTTOM - wrap(scrolled.current, GROUND.height);
   });
 
   return (

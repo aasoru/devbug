@@ -18,7 +18,8 @@
 //   x, y, low the path's: where it turns down, the height it comes in at, a sweep's lowest point
 //   gap       world units between ships, one behind another along the path
 // Every ship in a wave flies at its leader's cruising speed, so the formation keeps its shape:
-// being further back is coming in later.
+// being further back is coming in later. Targets on the ground are written the same way, always in
+// from the top: they come with the land, at its speed.
 
 import { cruise, ENEMY_TYPES } from './enemies';
 import { HALF_H } from './field';
@@ -65,15 +66,16 @@ function train(wave, speed, pace) {
 
 // A level's script → every ship it sends, { at, type, x, y, speed, path }, in the order they come
 // in: a wave from the top brings its ships in just above the field (path null). pace: how much
-// faster than `speed` they'll be flown (difficulty.js): the waves come when the script says all
+// faster than `speed` they'll be flown (difficulty.js; the ground's targets never are): the waves come when the script says all
 // the same, but the ships in one come closer together in time, so they keep their distances.
 export function schedule(script, pace = 1) {
   return script
     .flatMap((wave) => {
       const speed = cruise(wave.type);
+      const haste = ENEMY_TYPES[wave.type].ground ? 1 : pace;
       if (wave.path) return train(wave, speed, pace);
       return FORMATIONS[wave.formation](wave).map(({ dx, back, type = wave.type }) => ({
-        at: wave.at + back / (speed * pace),
+        at: wave.at + back / (speed * haste),
         type,
         x: (wave.x ?? 0) + dx,
         y: HALF_H + ENEMY_TYPES[type].radius,

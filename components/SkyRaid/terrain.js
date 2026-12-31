@@ -1,6 +1,7 @@
 // Sky Raid's ground, without React or 3D: which levels fly over land (every even one; the odd
-// ones stay in space), what each land is like, and where its scenery goes. The ground is
-// decoration only: nothing on it can be shot or hurts. Every land is built from the same few
+// ones stay in space), what each land is like, and where its scenery goes. The scenery is
+// decoration only: nothing in it can be shot or hurts (the targets on the ground are enemies,
+// enemies.js, and stand on pads of their own). Every land is built from the same few
 // pieces (trees, houses, barracks, rocks, roads, fields), each in its own palette and its own
 // mix, so five lands cost one kit (models/groundModels.js).
 //
@@ -9,6 +10,10 @@
 // whole strip (and so join up across the wrap); nothing stands on a road or on another piece.
 
 export const GROUND = { width: 56, height: 30 };
+
+// How fast the ground passes under the field, in the game's units/s: what stands on it (the
+// targets) moves down at this speed, whatever the difficulty, and the land is scrolled to match.
+export const GROUND_SPEED = 1.3;
 
 // A piece's footprint: the radius of the circle it stands in, at size 1 (the models are built to it).
 export const FOOTPRINT = { tree: 0.3, house: 0.4, barracks: 0.6, rock: 0.25 };

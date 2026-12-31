@@ -37,7 +37,7 @@ function makeGeometries() {
   };
 }
 
-export function Backdrop({ playing, calm, level }) {
+export function Backdrop({ game, playing, calm, level }) {
   const geometries = useMemo(() => makeGeometries(), []);
   const space = useRef(null);
   const ground = useRef(null);
@@ -68,7 +68,7 @@ export function Backdrop({ playing, calm, level }) {
   return (
     <>
       <Space ref={space} playing={playing} calm={calm} level={level} />
-      <Ground ref={ground} playing={playing} calm={calm} />
+      <Ground ref={ground} game={game} calm={calm} />
       <mesh ref={veil} position={[0, OUTSIDE.bottom + OUTSIDE.height / 2, -0.6]} visible={false}>
         <planeGeometry args={[OUTSIDE.width, OUTSIDE.height]} />
         <meshBasicMaterial color={DARK} transparent opacity={0} depthWrite={false} />

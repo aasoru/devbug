@@ -10,6 +10,7 @@
 //   missiles — slow to reload and slow to fly, but where one strikes it bursts, and every ship
 //            around is hit as hard: made for ships close together, poor against a boss
 
+import { onTheGround } from './enemies';
 import { HALF_H, HALF_W } from './field';
 import { steer } from './steering';
 
@@ -33,7 +34,8 @@ const target = { x: 0, y: 0 }; // what a shot is after, worked out each step
 
 // The nearest thing ahead of a homing shot, written into `target`; whether there is any. Never
 // anything it has already flown past, or it would circle for ever, nor anything still off the
-// field. A boss's standing turrets come before the boss: they shield it (boss.js).
+// field. A boss's standing turrets come before the boss: they shield it (boss.js). What's on the
+// ground comes last, when nothing flying is ahead: ships are the danger.
 function aim(shot, { enemies, boss }) {
   let nearest = Infinity;
   const consider = (x, y) => {
@@ -44,7 +46,7 @@ function aim(shot, { enemies, boss }) {
     target.x = x;
     target.y = y;
   };
-  for (const enemy of enemies) if (!enemy.down) consider(enemy.x, enemy.y);
+  for (const enemy of enemies) if (!enemy.down && !onTheGround(enemy)) consider(enemy.x, enemy.y);
   if (boss) {
     let turrets = false;
     for (const { dx, dy, hp } of boss.turrets) {
@@ -54,6 +56,7 @@ function aim(shot, { enemies, boss }) {
     }
     if (!turrets) consider(boss.x, boss.y);
   }
+  if (nearest === Infinity) for (const enemy of enemies) if (!enemy.down) consider(enemy.x, enemy.y);
   return nearest < Infinity;
 }
 
