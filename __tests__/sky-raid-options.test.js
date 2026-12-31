@@ -5,6 +5,7 @@ import { defaultLanguage, readSettings } from '@/components/SkyRaid/settings';
 import { readBest } from '@/components/SkyRaid/bestScore';
 import { soundFor, SOUNDS } from '@/components/SkyRaid/sounds';
 import { ENEMY_TYPES } from '@/components/SkyRaid/enemies';
+import { WEAPONS } from '@/components/SkyRaid/weapons';
 
 describe('Sky Raid texts', () => {
   it('every language has every text', () => {
@@ -59,6 +60,8 @@ describe('Sky Raid sounds', () => {
     }
     expect(soundFor({ type: 'blast', kind: 'heavy' })).toBe('bigBlast');
     expect(soundFor({ type: 'blast', kind: 'player' })).toBe('crash');
+    for (const kind of Object.keys(WEAPONS)) expect(SOUNDS[soundFor({ type: 'shot', kind })]).toBeDefined();
+    expect(soundFor({ type: 'shot', kind: 'piercing' })).toBe('bolt');
   });
 });
 

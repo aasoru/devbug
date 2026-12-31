@@ -96,7 +96,8 @@ export function createGame(seed = Date.now(), { level = 1, plane = BASE_PLANE, d
     invulnerable: 0,
     wreck: 0, // s left of the player's crash; above 0 the plane is down
     player: { x: 0, y: RULES.playerY, vx: 0, vy: 0 },
-    // The player's: { x, y, vx, vy, kind (a weapon) }. All but the homing ones fly on up at RULES.shotSpeed.
+    // The player's: { x, y, vx, vy, kind (a weapon), struck (the enemies a piercing one has gone
+    // through) }. All but the homing ones fly on up at RULES.shotSpeed.
     shots: [],
     enemyShots: [], // { x, y, vx, vy, kind: 'shot' | 'missile' } (see damage.js)
     enemies: [], // see enemyAt in enemies.js
@@ -179,9 +180,9 @@ function fire(game, input, dt) {
   game.nextShot -= dt;
   if (input.fire && game.nextShot <= 0) {
     for (const { side, vx } of volley(power)) {
-      game.shots.push({ x: player.x + side * RULES.gunX, y: player.y + RULES.playerRadius, vx, vy: RULES.shotSpeed, kind: plane.weapon });
+      game.shots.push({ x: player.x + side * RULES.gunX, y: player.y + RULES.playerRadius, vx, vy: RULES.shotSpeed, kind: plane.weapon, struck: [] });
     }
-    game.events.push({ type: 'shot' });
+    game.events.push({ type: 'shot', kind: plane.weapon });
     game.nextShot += shotInterval(power, RULES.shotEvery / (plane.fireRate * WEAPONS[plane.weapon].rate));
   } else if (game.nextShot < 0) {
     game.nextShot = 0;
@@ -370,21 +371,23 @@ export function stepGame(game, input = {}, rawDt = 0) {
     bossFire(game.boss, game, dt, pace.fire);
   }
 
-  // Shots against enemies: the shot goes, and the enemy loses a point of toughness (hurtEnemy);
-  // one it survives makes the armour's sound.
+  // Shots against enemies: the shot goes (a piercing one goes on, hitting each enemy once), and
+  // the enemy loses what its weapon takes (hurtEnemy); one it survives makes the armour's sound.
   for (const enemy of game.enemies) {
     const { radius } = ENEMY_TYPES[enemy.type];
     for (const shot of game.shots) {
-      if (!shot.spent && touching(shot, RULES.shotRadius, enemy, radius)) {
-        shot.spent = true;
-        if (hurtEnemy(game, enemy, 1)) break;
-        game.events.push({ type: 'armor' });
-      }
+      if (shot.spent || !touching(shot, RULES.shotRadius, enemy, radius)) continue;
+      const { hits, pierces } = WEAPONS[shot.kind];
+      if (!pierces) shot.spent = true;
+      else if (shot.struck.includes(enemy)) continue;
+      else shot.struck.push(enemy);
+      if (hurtEnemy(game, enemy, hits)) break;
+      game.events.push({ type: 'armor' });
     }
   }
 
-  // Shots against the boss, once it's on the field: each takes a point of its life (or of a
-  // turret's), unless its shielded core turns it away. One sound a step at most (a volley
+  // Shots against the boss, once it's on the field: each takes its weapon's hits off its life (or
+  // a turret's), unless its shielded core turns it away; none goes through. One sound a step at most (a volley
   // can land three hits at once); a turret shot down blows up.
   const { boss } = game;
   if (boss && boss.y < HALF_H) {
@@ -392,7 +395,7 @@ export function stepGame(game, input = {}, rawDt = 0) {
     let deflected = false;
     for (const shot of game.shots) {
       if (shot.spent || boss.hp <= 0) continue;
-      const result = shootBoss(boss, shot, RULES.shotRadius);
+      const result = shootBoss(boss, shot, RULES.shotRadius, WEAPONS[shot.kind].hits);
       if (result) shot.spent = true;
       if (result === 'hit') hit = true;
       if (result === 'deflected') deflected = true;

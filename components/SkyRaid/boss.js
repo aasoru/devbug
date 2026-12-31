@@ -90,21 +90,22 @@ export function bossFire(boss, game, dt, often = 1) {
 const turretAhead = (boss, shot, r) =>
   boss.turrets.some((turret) => turret.hp > 0 && shot.y < boss.y + turret.dy && (shot.kind === 'homing' || Math.abs(shot.x - boss.x - turret.dx) < turret.r + r));
 
-// One of the player's shots (radius r) against the boss: a turret it touches loses a point of
+// One of the player's shots (radius r) against the boss: a turret it touches loses `hits` of its
 // life, else the core does, unless it's shielded. Returns 'hit', 'deflected' or null (a miss, or
 // a shot still on its way to a turret).
-export function shootBoss(boss, shot, r) {
+export function shootBoss(boss, shot, r, hits) {
   for (const turret of boss.turrets) {
     if (turret.hp > 0 && (shot.x - boss.x - turret.dx) ** 2 + (shot.y - boss.y - turret.dy) ** 2 < (turret.r + r) ** 2) {
-      turret.hp -= 1;
+      const taken = Math.min(hits, turret.hp); // its life counts the turrets': no more than they had
+      turret.hp -= taken;
       turret.flash = BOSS_FLASH;
-      boss.hp -= 1;
+      boss.hp -= taken;
       return 'hit';
     }
   }
   if (!touchingBoss(boss, shot, r)) return null;
   if (shielded(boss)) return turretAhead(boss, shot, r) ? null : 'deflected';
-  boss.hp -= 1;
+  boss.hp -= hits;
   boss.flash = BOSS_FLASH;
   return 'hit';
 }

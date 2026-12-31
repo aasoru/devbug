@@ -25,6 +25,44 @@ describe('Sky Raid weapons', () => {
     expect(new Set(homing.shots.map((s) => s.kind))).toEqual(new Set(['homing']));
   });
 
+  it('a piercing bolt goes through every ship in its way, hitting each of them once, and harder', () => {
+    const game = armed('piercing');
+    const line = [1, 2.4, 3.8].map((y) => still(0, y));
+    game.enemies.push(...line);
+    game.nextShot = Infinity;
+    game.shots.push({ x: 0, y: -1, vx: 0, vy: RULES.shotSpeed, kind: 'piercing', struck: [] });
+    for (let i = 0; i < 60; i++) stepGame(game, {}, 1 / 60);
+    for (const ship of line) expect(1e6 - ship.hp).toBe(WEAPONS.piercing.hits);
+    // A twin shot stops at the first.
+    const plain = armed('twin');
+    const pair = [1, 2.4].map((y) => still(0, y));
+    plain.enemies.push(...pair);
+    plain.nextShot = Infinity;
+    plain.shots.push({ x: 0, y: -1, vx: 0, kind: 'twin' });
+    for (let i = 0; i < 60; i++) stepGame(plain, {}, 1 / 60);
+    expect(pair.map((ship) => 1e6 - ship.hp)).toEqual([1, 0]);
+  });
+
+  it('on a single ship no weapon beats the twin guns', () => {
+    const { twin, ...others } = WEAPONS;
+    for (const [name, { rate, hits }] of Object.entries(others)) expect(rate * hits, name).toBeLessThan(twin.rate * twin.hits);
+  });
+
+  it('a bolt stops at a boss, and takes no more off a turret than it had left', () => {
+    const game = armed('piercing');
+    bossArrives(game, 'fortress');
+    while (game.boss.entering) stepGame(game, {}, 1 / 60);
+    const [turret] = game.boss.turrets;
+    turret.hp = 1;
+    const { hp } = game.boss;
+    const bolt = { x: game.boss.x + turret.dx, y: game.boss.y + turret.dy, vx: 0, vy: RULES.shotSpeed, kind: 'piercing', struck: [] };
+    game.shots.push(bolt);
+    stepGame(game, {}, 1 / 60);
+    expect(bolt.spent).toBe(true);
+    expect(turret.hp).toBe(0);
+    expect(game.boss.hp).toBe(hp - 1);
+  });
+
   it('a homing shot reaches an enemy off to the side; a twin one flies past', () => {
     const hits = (weapon) => {
       const game = armed(weapon);

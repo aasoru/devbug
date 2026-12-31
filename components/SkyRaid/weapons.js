@@ -4,14 +4,19 @@
 //   twin   — two shots straight ahead: the most punch, for whoever lines them up
 //   homing — the same shots, but they turn toward the nearest enemy ahead: free to dodge while
 //            they hit, at a slower rate, so tough ships and bosses take longer
+//   piercing — a bolt from each gun that hits three times as hard (one downs a dart) and goes on
+//            through every ship in its way (not through a boss), but much more slowly: made for
+//            ships in line, and a miss costs
 
 import { HALF_H, HALF_W } from './field';
 import { steer } from './steering';
 
-// price in credits (0: every plane has it); rate: how often it fires, next to the twin guns.
+// price in credits (0: every plane has it); rate: how often it fires, next to the twin guns;
+// hits: the toughness each of its shots takes off; pierces: whether they go on through a ship.
 export const WEAPONS = {
-  twin: { price: 0, rate: 1 },
-  homing: { price: 800, rate: 0.6 },
+  twin: { price: 0, rate: 1, hits: 1, pierces: false },
+  homing: { price: 800, rate: 0.6, hits: 1, pierces: false },
+  piercing: { price: 1200, rate: 0.3, hits: 3, pierces: true },
 };
 export const FIRST_WEAPON = 'twin';
 
