@@ -17,10 +17,10 @@ import { recharge } from './shield';
 import { selectFrom, WEAPONS } from './weapons';
 
 export const FLIGHT = { speed: 11, response: 0.08, arrive: 2.5, radius: PLAYER.radius };
-const DAMAGE = { shot: 5, missile: 14 }; // the enemies' shots
+const DAMAGE = { shot: 4, missile: 11 }; // the enemies' shots
 // Flying into something: it costs its `ram` at once, and then, while they grind together, this much
 // a second each way (the plane is a weapon too: small ones don't last a frame).
-const GRIND = { plane: 40, enemy: 350 };
+const GRIND = { plane: 32, enemy: 350 };
 const PICKUPS = { credits: 5_000, energy: 25 }; // what each is worth; a bomb is a bomb
 const PICKUP = { radius: 0.45, fall: 1.5 };
 const MAX_STEP = 1 / 30; // longer steps (a slow frame) are cut, so nothing tunnels

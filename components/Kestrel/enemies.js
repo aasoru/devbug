@@ -18,11 +18,11 @@ const FIXED = [GROUND_SPEED, GROUND_SPEED];
 const BOSS_FAN = 1.1; // rad: how wide the boss's fan opens
 
 export const ENEMIES = {
-  scout: { surface: 'air', radius: 0.42, hp: 5, speed: [4, 4], pay: 450, ram: 8, guns: [] },
-  fighter: { surface: 'air', radius: 0.48, hp: 10, speed: [3, 3], pay: 850, ram: 12, guns: [{ every: [1.3, 2.1], kind: 'shot' }] },
-  hunter: { surface: 'air', radius: 0.42, hp: 7, speed: [5.2, 5.2], pay: 800, ram: 15, guns: [], chases: 1.6 },
+  scout: { surface: 'air', radius: 0.42, hp: 5, speed: [4, 4], pay: 450, ram: 6, guns: [] },
+  fighter: { surface: 'air', radius: 0.48, hp: 10, speed: [3, 3], pay: 850, ram: 10, guns: [{ every: [1.3, 2.1], kind: 'shot' }] },
+  hunter: { surface: 'air', radius: 0.42, hp: 7, speed: [5.2, 5.2], pay: 800, ram: 12, guns: [], chases: 1.6 },
   bomber: {
-    surface: 'air', radius: 0.9, hp: 55, speed: [1.2, 1.2], pay: 4_000, ram: 25,
+    surface: 'air', radius: 0.9, hp: 55, speed: [1.2, 1.2], pay: 4_000, ram: 20,
     guns: [{ every: [1.5, 2], kind: 'shot', aimed: true, count: 3, fan: 0.5 }],
   },
   boat: { surface: 'ground', radius: 0.6, hp: 24, speed: FIXED, pay: 1_800, guns: [{ every: [1.5, 2.3], kind: 'shot', aimed: true }] },
@@ -31,7 +31,7 @@ export const ENEMIES = {
   silo: { surface: 'structure', radius: 0.6, hp: 28, speed: FIXED, pay: 2_400, guns: [] },
   hangar: { surface: 'structure', radius: 0.72, hp: 40, speed: FIXED, pay: 3_200, guns: [] },
   boss: {
-    surface: 'air', radius: 1.35, hp: 700, speed: [1.8, 1.8], pay: 30_000, ram: 35, hovers: 4.1,
+    surface: 'air', radius: 1.35, hp: 600, speed: [1.8, 1.8], pay: 30_000, ram: 28, hovers: 4.1,
     guns: [
       { every: [0.9, 1.1], kind: 'shot', aimed: true, x: -1.1 },
       { every: [0.9, 1.1], kind: 'shot', aimed: true, x: 1.1 },

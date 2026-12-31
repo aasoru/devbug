@@ -6,7 +6,7 @@ const VOLUME = 0.8;
 const SILENT = 0.0001; // exponential ramps can't reach 0
 
 // Plays a game's sound effects with the Web Audio API, while `enabled`. sounds: its recipes, by name
-// (SkyRaid/sounds.js says how one is written); soundFor(event): the name for one of its events.
+// (shooter/sounds.js says how one is written); soundFor(event): the name for one of its events.
 // Browsers only let a page make sound after the user does something on it, so the audio starts in
 // unlock(), called from a click or key press (Start, Resume, turning the sound on: so it doesn't
 // wait for `enabled`, which only turns true on the next render); until then play() is silent.

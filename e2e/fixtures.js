@@ -24,6 +24,13 @@ export { expect };
 // than an expectation's usual 5 s.
 export const GAME_LOAD = { timeout: 15_000 };
 
+// In Kestrel, flies up to meet the first planes, in the way of one of them: a plane with hardly any
+// shield goes down in a few seconds. (Drawn by software, the game runs slower than the clock.)
+export const meetFirstWave = async (page) => {
+  const { x, y, width, height } = await page.getByRole('application', { name: /Kestrel/ }).boundingBox();
+  await page.mouse.move(x + width * 0.28, y + height * 0.33);
+};
+
 // What the user should see for each tool, written out here on purpose (not read from
 // shared/tools.js): a typo in the app's list must fail these tests, not pass them.
 export const TOOLS = [
@@ -39,6 +46,7 @@ export const TOOLS = [
 // Pages nothing links to: they work for whoever has the address.
 export const UNLISTED = [
   { path: '/sky-raid', title: 'Sky Raid' },
+  { path: '/kestrel', title: 'Kestrel' },
 ];
 
 export const EVERY_PAGE = [...TOOLS, ...UNLISTED];

@@ -14,11 +14,11 @@ export function readObject(stored) {
   }
 }
 
-const flag = (value) => (typeof value === 'boolean' ? value : true); // both are on unless turned off
+const flag = (value, fallback) => (typeof value === 'boolean' ? value : fallback);
 
-// saved: readObject's; preferred: navigator.languages.
-export const commonSettings = (saved, preferred) => ({
+// saved: readObject's; preferred: navigator.languages; autoFire: whether the game starts with it on.
+export const commonSettings = (saved, preferred, { autoFire = true } = {}) => ({
   language: saved.language in LANGUAGES ? saved.language : defaultLanguage(preferred),
-  autoFire: flag(saved.autoFire),
-  sound: flag(saved.sound),
+  autoFire: flag(saved.autoFire, autoFire),
+  sound: flag(saved.sound, true),
 });

@@ -12,7 +12,7 @@ const fly = (game, seconds, input = {}) => {
 };
 // A game with nothing coming, for what each test puts in it.
 const empty = (pilot = {}) => {
-  const game = createGame(1, { ...newPilot(), ...pilot });
+  const game = createGame(1, { ...newPilot(), extra: 0, ...pilot });
   game.mission = { shore: 1e6, waves: [{ at: Infinity }] };
   return game;
 };
@@ -112,7 +112,7 @@ describe('Kestrel engine', () => {
     stepGame(game, {}, DT);
     shotAt(game, 'missile');
     stepGame(game, {}, DT);
-    expect(game.energy).toBe(FULL - 19);
+    expect(game.energy).toBe(FULL - 15);
   });
 
   it('flying into a plane costs both; what is on the ground passes underneath', () => {

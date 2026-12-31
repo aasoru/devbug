@@ -20,8 +20,9 @@ export const SUPPLIES = {
 export const FOR_SALE = Object.keys(WEAPONS).filter((weapon) => weapon !== BUILT_IN);
 
 // weapons: those bought (the built-in one goes without saying); extra: points of extra shields;
-// flown: missions completed.
-export const newPilot = () => ({ credits: 0, energy: FULL, extra: 0, bombs: 1, weapons: [], selected: null, flown: 0 });
+// flown: missions completed. A new one takes off with an extra shield: going down pays nothing, so
+// without it whoever isn't good at this yet would never earn what makes it easier.
+export const newPilot = () => ({ credits: 0, energy: FULL, extra: FULL, bombs: 1, weapons: [], selected: null, flown: 0 });
 
 const whole = (value, max) => Number.isSafeInteger(value) && value >= 0 && value <= max;
 
