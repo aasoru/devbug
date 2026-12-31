@@ -35,6 +35,7 @@ export function Hud({ t, phase, panel, settings, progress, earned, startLevel, h
       health={phase === 'menu' ? null : health} // before a game the plane is always as good as new
       maxHealth={maxHealth}
       onBuy={actions.buy}
+      onFit={actions.fitWeapon}
       onRepair={actions.repair}
       onClose={actions.closePanel}
     />
@@ -100,8 +101,10 @@ export function Hud({ t, phase, panel, settings, progress, earned, startLevel, h
         {banner}
       </div>
       {menu && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 overflow-y-auto bg-black/60 p-6 text-center text-white">
-          {menu}
+        <div className="absolute inset-0 flex overflow-y-auto bg-black/60 p-6 text-center text-white">
+          {/* Centred by its margins, not by the box: when it's too tall it scrolls from its top
+              (a centred box would leave its top out of reach). */}
+          <div className="m-auto flex max-w-full flex-col items-center gap-4">{menu}</div>
         </div>
       )}
     </>
