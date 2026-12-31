@@ -12,12 +12,10 @@ import { bossFire, makeBoss, moveBoss, ramBoss, shootBoss, touchingBoss, turrets
 import { beamOn } from './bossWeapons';
 import { absorb, MAX_HEALTH, RAM_HITS, worst } from './damage';
 import { enemyAt, enemyFire, ENEMY_TYPES, HIT_FLASH, moveEnemy } from './enemies';
+import { HALF_H, HALF_W } from './field';
 import { LEVEL_COUNT, levelWaves, LULL } from './levels';
 import { collect, maybeDrop, noPowers, PICKUP, SHIELD_GRACE, shotInterval, volley, wearOff } from './powerUps';
 
-export const FIELD = { width: 10, height: 14 }; // x: -5..5, y: -7 (bottom) .. 7 (top)
-const HALF_W = FIELD.width / 2;
-const HALF_H = FIELD.height / 2;
 
 export const RULES = {
   playerSpeed: 11,
@@ -82,7 +80,7 @@ export function createGame(seed = Date.now(), { level = 1, plane = BASE_PLANE, c
     // 'won' after the last level's
     stage: 'wave',
     stageTime: 0, // s into the stage
-    waves: levelWaves(level), // every ship the level sends, in order: { at, type, x, speed }
+    waves: levelWaves(level), // every ship the level sends, in order: { at, type, x, y, speed, path }
     nextWave: 0, // the first of them still to come
     boss: null, // see makeBoss in boss.js
     over: false,
@@ -247,15 +245,15 @@ function win(game) {
   game.events.push({ type: 'won' });
 }
 
-// The level's script, as it comes due: each ship enters at the top on time, after the lull (a
+// The level's script, as it comes due: each ship comes in on time, after the lull (a
 // debug session may hold them back: they count as come all the same, so the level still moves
 // on). Once all have come and none is left on the field, the boss.
 function sendWaves(game) {
   const { waves } = game;
   const time = game.stageTime - LULL;
   while (game.nextWave < waves.length && waves[game.nextWave].at <= time) {
-    const { type, x, speed } = waves[game.nextWave++];
-    if (game.cheats?.waves !== false) game.enemies.push(enemyAt(type, game.random, x, HALF_H + ENEMY_TYPES[type].radius, speed));
+    const { type, x, y, speed, path } = waves[game.nextWave++];
+    if (game.cheats?.waves !== false) game.enemies.push(enemyAt(type, game.random, x, y, speed, path));
   }
   if (game.nextWave === waves.length && game.enemies.length === 0) bossArrives(game);
 }
@@ -352,7 +350,7 @@ export function stepGame(game, input = {}, rawDt = 0) {
   }
   for (const enemy of game.enemies) {
     moveEnemy(enemy, player, dt);
-    const shot = enemyFire(enemy, player, dt, random, HALF_H);
+    const shot = enemyFire(enemy, player, dt, random, HALF_W, HALF_H);
     if (shot) game.enemyShots.push(shot);
   }
   if (game.boss) {
@@ -410,7 +408,7 @@ export function stepGame(game, input = {}, rawDt = 0) {
   prune(game.shots, (s) => !s.spent && !outside(s)); // spread's side shots leave by the sides
   prune(game.enemyShots, (s) => !s.spent && !outside(s)); // so can aimed shots
   prune(game.pickups, (p) => !p.taken && !outside(p));
-  prune(game.enemies, (e) => !e.down && !outside(e)); // and a diver that missed
+  prune(game.enemies, (e) => !e.down && (e.path || !outside(e))); // and a diver that missed; not one still coming in from the side
   prune(game.blasts, (b) => b.age < blastLife(b.kind));
   return game;
 }

@@ -1,6 +1,6 @@
 // Sky Raid's enemy types, without React or 3D: what each one is like (size, toughness, points,
-// how it fires) and how it moves. The levels' waves bring them in (waves.js), the engine resolves
-// hits and the scene draws them.
+// how it fires) and how it moves. The levels' waves bring them in (waves.js), at the top or along
+// a curve from the side (paths.js); the engine resolves hits and the scene draws them.
 // Each type plays differently on purpose, so a wave is something to read, not only to dodge:
 //   dart   — fast and straight, rarely fires: the bread and butter
 //   weaver — swings from side to side: hard to line up
@@ -8,7 +8,9 @@
 //            and turning only so fast, so a sharp break shakes it off
 //   heavy  — slow and tough, fires at the player: take it down before it fills the screen
 
-// A diver chases the player as soon as it shows up at the top, at `speed` (well under the
+import { pathPoint } from './paths';
+
+// A diver chases the player as soon as it shows up (at the top, or at the end of its path), at `speed` (well under the
 // player's), turning at most `turn` rad/s toward it, for `chase` seconds; then it flies on straight
 // and leaves (it doesn't circle the field for ever).
 const DIVE = { speed: 6.5, turn: 1.8, chase: 3 };
@@ -21,6 +23,7 @@ export const ENEMY_TYPES = {
 };
 
 const WEAVE = { amplitude: 1.6, frequency: 1.8 }; // world units, rad/s
+const onPath = { x: 0, y: 0, dx: 0, dy: 0 }; // where a ship on a path is, worked out each step
 export const ENEMY_SHOT_SPEED = 6;
 export const HIT_FLASH = 0.12; // s a tough enemy shows it was hit without going down
 
@@ -35,16 +38,21 @@ export const cruise = (type) => (ENEMY_TYPES[type].speed[0] + ENEMY_TYPES[type].
 export const sideMargin = (type) => ENEMY_TYPES[type].radius + (type === 'weaver' ? WEAVE.amplitude : 0);
 
 // A new enemy of `type` at x, y: where a wave brings it in, or out of a boss's bays. Flying down
-// at `speed` if given (a wave's), else at any speed in its type's range.
-export function enemyAt(type, random, x, y, speed = between(random, ENEMY_TYPES[type].speed)) {
+// at `speed` if given (a wave's), else at any speed in its type's range; or, given a `path`
+// (paths.js, x, y its start), along it at that speed, and only then its own way.
+export function enemyAt(type, random, x, y, speed = between(random, ENEMY_TYPES[type].speed), path = null) {
   const { hp, fireEvery } = ENEMY_TYPES[type];
+  const heading = path ? pathPoint(path, 0, onPath) : { dx: 0, dy: -1 };
   return {
     type,
     x,
     y,
-    vx: 0,
-    vy: -speed,
-    centre: x, // a weaver swings around it
+    vx: heading.dx * speed,
+    vy: heading.dy * speed,
+    path, // while it's on one
+    along: 0, // how far along it, in world units
+    centre: x, // a weaver swings around it…
+    swingFrom: 0, // …from this age on (when it left its path, if it came in on one)
     age: 0,
     hp,
     flash: 0,
@@ -58,8 +66,12 @@ export function enemyAt(type, random, x, y, speed = between(random, ENEMY_TYPES[
 export function moveEnemy(enemy, player, dt) {
   enemy.age += dt;
   enemy.flash = Math.max(0, enemy.flash - dt);
+  if (enemy.path) {
+    followPath(enemy, dt);
+    return;
+  }
   if (enemy.type === 'weaver') {
-    const phase = enemy.age * WEAVE.frequency;
+    const phase = (enemy.age - enemy.swingFrom) * WEAVE.frequency;
     enemy.x = enemy.centre + WEAVE.amplitude * Math.sin(phase);
     enemy.vx = WEAVE.amplitude * WEAVE.frequency * Math.cos(phase); // so the scene can bank it into the swing
   } else if (enemy.type === 'diver') {
@@ -78,6 +90,23 @@ export function moveEnemy(enemy, player, dt) {
   enemy.y += enemy.vy * dt;
 }
 
+// Moves an enemy along its path at its speed, heading the way the path goes (the scene points it
+// that way). At the end it leaves the path, flying on as the path last went; a weaver swings from
+// there, around where it is, so it doesn't jump.
+function followPath(enemy, dt) {
+  const speed = Math.hypot(enemy.vx, enemy.vy);
+  enemy.along += speed * dt;
+  const { x, y, dx, dy } = pathPoint(enemy.path, enemy.along, onPath);
+  enemy.x = x;
+  enemy.y = y;
+  enemy.vx = dx * speed;
+  enemy.vy = dy * speed;
+  if (enemy.along < enemy.path.length) return;
+  enemy.path = null;
+  enemy.centre = x;
+  enemy.swingFrom = enemy.age;
+}
+
 // Turns an enemy's velocity toward `player` by at most `maxTurn` radians, keeping its speed.
 function steer(enemy, player, maxTurn) {
   const heading = Math.atan2(enemy.vy, enemy.vx);
@@ -90,13 +119,13 @@ function steer(enemy, player, maxTurn) {
   enemy.vy = Math.sin(turned) * speed;
 }
 
-// Counts down an enemy's fire timer by dt; when it runs out with the enemy on a field `halfH`
-// high, returns the shot it fires (rare enough that a new object is fine), else null. A plain
+// Counts down an enemy's fire timer by dt; when it runs out with the enemy over the field (`halfW`
+// and `halfH` its half sizes: not still coming in, above it or to a side), returns the shot it fires (rare enough that a new object is fine), else null. A plain
 // shot straight down for most; a heavy fires a missile at the player (more damage, damage.js).
 // Enemies that never fire keep fireIn at Infinity.
-export function enemyFire(enemy, player, dt, random, halfH) {
+export function enemyFire(enemy, player, dt, random, halfW, halfH) {
   enemy.fireIn -= dt;
-  if (enemy.fireIn > 0 || enemy.y >= halfH) return null;
+  if (enemy.fireIn > 0 || enemy.y >= halfH || Math.abs(enemy.x) >= halfW) return null;
   const { fireEvery, aimed, radius } = ENEMY_TYPES[enemy.type];
   enemy.fireIn += between(random, fireEvery);
   const shot = { x: enemy.x, y: enemy.y - radius, vx: 0, vy: -ENEMY_SHOT_SPEED, kind: aimed ? 'missile' : 'shot' };

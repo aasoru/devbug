@@ -13,13 +13,17 @@ const FLASH = 4; // how much a hit brightens a hull (it multiplies the hull's ow
 const dummy = new Object3D();
 const tint = new Color();
 
-// How each type sits as it flies, from its state: a weaver spins and banks into its swing, a
-// diver points along its dive, a heavy sways a little; a dart flies level.
+// How each type sits as it flies, from its state: any ship coming in along a path (paths.js)
+// points along it; then a weaver spins and banks into its swing, a diver points along its dive, a
+// heavy sways a little; a dart flies level.
+const heading = (enemy) => Math.atan2(enemy.vx, -enemy.vy); // 0 is straight down the field, as the models face
+
 function pose(enemy) {
   dummy.position.set(enemy.x, enemy.y, 0);
   dummy.rotation.set(0, 0, 0);
-  if (enemy.type === 'weaver') dummy.rotation.set(0, -enemy.vx * 0.12, enemy.age * 2.4);
-  else if (enemy.type === 'diver' && enemy.diving) dummy.rotation.z = Math.atan2(enemy.vx, -enemy.vy);
+  if (enemy.path) dummy.rotation.z = heading(enemy);
+  else if (enemy.type === 'weaver') dummy.rotation.set(0, -enemy.vx * 0.12, enemy.age * 2.4);
+  else if (enemy.type === 'diver' && enemy.diving) dummy.rotation.z = heading(enemy);
   else if (enemy.type === 'heavy') dummy.rotation.y = Math.sin(enemy.age * 1.3) * 0.08;
   dummy.updateMatrix();
 }

@@ -1,9 +1,9 @@
 // Sky Raid's waves, without React or 3D: the formations a level's script is written in
-// (levels.js), and how a script becomes a timetable of single ships coming in at the top. The
-// same every game, so a level can be learnt; each ship still moves and fires its own way
-// (enemies.js).
+// (levels.js), and how a script becomes a timetable of single ships coming in, at the top or
+// along a curve from the side (paths.js). The same every game, so a level can be learnt; each
+// ship still moves and fires its own way (enemies.js).
 //
-// A wave: { at, formation, type, count, x?, gap?, dir?, spread?, escort? }
+// A wave in from the top: { at, formation, type, count, x?, gap?, dir?, spread?, escort? }
 //   at        s after the level's lull when its first ship comes in
 //   formation one of FORMATIONS
 //   type      the ships' type (for an escort, the one it escorts)
@@ -12,10 +12,19 @@
 //   dir       a diagonal's way across: 1 to the right, -1 to the left
 //   spread    a pincer's distance from the middle on each side
 //   escort    the escorts' type
+// A wave in from the side: { at, path, from, type, count, x?, y?, low?, gap? }
+//   path      one of PATHS (paths.js): hook, sweep or loop
+//   from      'left' or 'right'
+//   x, y, low the path's: where it turns down, the height it comes in at, a sweep's lowest point
+//   gap       world units between ships, one behind another along the path
 // Every ship in a wave flies at its leader's cruising speed, so the formation keeps its shape:
 // being further back is coming in later.
 
-import { cruise } from './enemies';
+import { cruise, ENEMY_TYPES } from './enemies';
+import { HALF_H } from './field';
+import { makePath } from './paths';
+
+const TRAIN_GAP = 1.2; // a side entry's default distance between ships
 
 // Each formation: wave → its ships, each { dx (across, from x), back (world units behind the
 // leader), type? (if not the wave's) }.
@@ -46,16 +55,28 @@ export const FORMATIONS = {
   ],
 };
 
-// A level's script → every ship it sends, { at, type, x, speed }, in the order they come in.
+// A side entry's ships: one behind another on the same path (one object, shared), starting where it does.
+function train(wave, speed) {
+  const path = makePath(wave.path, wave);
+  const [x, y] = path.points[0];
+  const gap = wave.gap ?? TRAIN_GAP;
+  return Array.from({ length: wave.count }, (_, i) => ({ at: wave.at + (i * gap) / speed, type: wave.type, x, y, speed, path }));
+}
+
+// A level's script → every ship it sends, { at, type, x, y, speed, path }, in the order they come
+// in: a wave from the top brings its ships in just above the field (path null).
 export function schedule(script) {
   return script
     .flatMap((wave) => {
       const speed = cruise(wave.type);
+      if (wave.path) return train(wave, speed);
       return FORMATIONS[wave.formation](wave).map(({ dx, back, type = wave.type }) => ({
         at: wave.at + back / speed,
         type,
         x: (wave.x ?? 0) + dx,
+        y: HALF_H + ENEMY_TYPES[type].radius,
         speed,
+        path: null,
       }));
     })
     .sort((a, b) => a.at - b.at);

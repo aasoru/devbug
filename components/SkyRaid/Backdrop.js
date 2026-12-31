@@ -4,7 +4,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Color, EdgesGeometry, PlaneGeometry, Shape, ShapeGeometry } from 'three';
 
-import { FIELD } from './engine';
+import { FIELD } from './field';
 import { Ground } from './Ground';
 import { Space } from './Space';
 import { terrainFor } from './terrain';

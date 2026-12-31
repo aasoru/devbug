@@ -1,12 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { createGame, FIELD, makeRandom, RULES, stepGame } from '@/components/SkyRaid/engine';
+import { createGame, makeRandom, RULES, stepGame } from '@/components/SkyRaid/engine';
+import { HALF_H, HALF_W } from '@/components/SkyRaid/field';
 import { cruise, enemyAt, enemyFire, ENEMY_SHOT_SPEED, ENEMY_TYPES, moveEnemy, sideMargin } from '@/components/SkyRaid/enemies';
 
 // A wave that never comes: no enemies, and (the level never over) no boss.
 const NEVER = [{ at: Infinity, type: 'dart', x: 0, speed: 0 }];
 
-const HALF_W = FIELD.width / 2;
-const HALF_H = FIELD.height / 2;
 const fixed = (value) => () => value; // a "random" that always returns value
 const move = (enemy, player, seconds) => {
   for (let i = 0; i < Math.round(seconds * 60); i++) moveEnemy(enemy, player, 1 / 60);
@@ -81,25 +80,27 @@ describe('Sky Raid enemies', () => {
   it('most enemies fire straight down; a heavy aims at the player; a diver never fires', () => {
     const random = makeRandom(1);
     const dart = { ...spawn('dart', random), x: -2, y: 3, fireIn: 0.01 };
-    const shot = enemyFire(dart, { x: 4, y: RULES.playerY }, 1 / 60, random, HALF_H);
+    const shot = enemyFire(dart, { x: 4, y: RULES.playerY }, 1 / 60, random, HALF_W, HALF_H);
     expect(shot).toMatchObject({ vx: 0, vy: -ENEMY_SHOT_SPEED });
     expect(dart.fireIn).toBeGreaterThan(0); // and waits for the next one
 
     const heavy = { ...spawn('heavy', random), x: -2, y: 3, fireIn: 0.01 };
-    const aimed = enemyFire(heavy, { x: 4, y: RULES.playerY }, 1 / 60, random, HALF_H);
+    const aimed = enemyFire(heavy, { x: 4, y: RULES.playerY }, 1 / 60, random, HALF_W, HALF_H);
     expect(aimed.vx).toBeGreaterThan(0);
     expect(Math.hypot(aimed.vx, aimed.vy)).toBeCloseTo(ENEMY_SHOT_SPEED, 6);
     // On its line: the shot's direction points at the player.
     expect(aimed.vy / aimed.vx).toBeCloseTo((RULES.playerY - aimed.y) / (4 - aimed.x), 6);
 
     const diver = { ...spawn('diver', random), y: 3 };
-    expect(enemyFire(diver, player, 10, random, HALF_H)).toBeNull();
+    expect(enemyFire(diver, player, 10, random, HALF_W, HALF_H)).toBeNull();
   });
 
   it('nobody fires before coming onto the field', () => {
     const random = makeRandom(2);
     const dart = { ...spawn('dart', random), fireIn: 0 };
-    expect(enemyFire(dart, player, 1 / 60, random, HALF_H)).toBeNull();
+    expect(enemyFire(dart, player, 1 / 60, random, HALF_W, HALF_H)).toBeNull();
+    const fromTheSide = { ...dart, x: -HALF_W - 1, y: 4 }; // still coming in along a path
+    expect(enemyFire(fromTheSide, player, 1 / 60, random, HALF_W, HALF_H)).toBeNull();
   });
 
   it('a heavy takes several hits, flashing at each, and scores its points when it goes down', () => {

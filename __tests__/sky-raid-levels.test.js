@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { createGame, FIELD, nextLevel, RULES, stepGame } from '@/components/SkyRaid/engine';
+import { createGame, nextLevel, RULES, stepGame } from '@/components/SkyRaid/engine';
+import { FIELD } from '@/components/SkyRaid/field';
 import { enemyAt, ENEMY_TYPES, sideMargin } from '@/components/SkyRaid/enemies';
 import { LEVEL_COUNT, levelWaves, LULL } from '@/components/SkyRaid/levels';
 
@@ -38,11 +39,28 @@ describe('Sky Raid levels', () => {
   });
 
   it('every ship of every level flies on the field, side to side', () => {
+    const edge = (type) => FIELD.width / 2 - sideMargin(type) + 1e-9;
     for (let level = 1; level <= LEVEL_COUNT; level++) {
-      for (const { type, x } of levelWaves(level)) {
-        expect(Math.abs(x), `level ${level}: a ${type} at ${x}`).toBeLessThanOrEqual(FIELD.width / 2 - sideMargin(type) + 1e-9);
+      for (const { type, x, path } of levelWaves(level)) {
+        if (!path) {
+          expect(Math.abs(x), `level ${level}: a ${type} at ${x}`).toBeLessThanOrEqual(edge(type));
+        } else if (path.kind === 'sweep') { // crosses and leaves: its dip stays well above the plane
+          expect(Math.min(...path.points.map(([, y]) => y)), `level ${level}: a sweep`).toBeGreaterThan(RULES.playerY + 2);
+        } else { // it turns down where the ship then flies its own way; a loop stays on the field
+          const end = path.points.at(-1)[0];
+          expect(Math.abs(end), `level ${level}: a ${type}'s ${path.kind} ends at ${end}`).toBeLessThanOrEqual(edge(type));
+          if (path.kind === 'loop') for (const [px] of path.points.slice(1)) expect(Math.abs(px)).toBeLessThanOrEqual(edge(type));
+        }
       }
     }
+  });
+
+  it('level 1 comes in only at the top; from level 2 every level has waves coming in from the sides', () => {
+    const fromTheSide = (level) => levelWaves(level).filter((ship) => ship.path);
+    expect(fromTheSide(1)).toHaveLength(0);
+    for (let level = 2; level <= LEVEL_COUNT; level++) expect(fromTheSide(level).length, `level ${level}`).toBeGreaterThan(0);
+    const kinds = new Set(levelWaves(LEVEL_COUNT).concat(...Array.from({ length: LEVEL_COUNT }, (_, i) => levelWaves(i + 1))).filter((s) => s.path).map((s) => s.path.kind));
+    expect(kinds).toEqual(new Set(['hook', 'sweep', 'loop']));
   });
 
   it('each level’s ships come in order, over most of a minute, and later levels send more', () => {

@@ -3,7 +3,7 @@
 import { useImperativeHandle, useRef } from 'react';
 import { AdditiveBlending } from 'three';
 
-import { FIELD } from './engine';
+import { FIELD } from './field';
 
 const MAX_BEAMS = 2; // the most any boss has at once (bossDesigns.js)
 const BOTTOM = -FIELD.height / 2 - 0.5; // beams run off the bottom of the field

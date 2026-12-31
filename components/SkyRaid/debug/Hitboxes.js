@@ -4,7 +4,8 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { EdgesGeometry, Object3D, PlaneGeometry, RingGeometry } from 'three';
 
-import { FIELD, RULES } from '../engine';
+import { RULES } from '../engine';
+import { FIELD } from '../field';
 import { ENEMY_TYPES } from '../enemies';
 import { PICKUP } from '../powerUps';
 

@@ -3,7 +3,8 @@ import { BOSS, bossKind, bossLap, bossRules, makeBoss, touchingBoss } from '@/co
 import { BOSS_DESIGNS, BOSS_ORDER } from '@/components/SkyRaid/bossDesigns';
 import { fireGuns, MISSILE_SPEED } from '@/components/SkyRaid/bossWeapons';
 import { DAMAGE, MAX_HEALTH, RAM_HITS } from '@/components/SkyRaid/damage';
-import { bossArrives, createGame, FIELD, RULES, stepGame } from '@/components/SkyRaid/engine';
+import { bossArrives, createGame, RULES, stepGame } from '@/components/SkyRaid/engine';
+import { FIELD } from '@/components/SkyRaid/field';
 import { KIT_PARTS } from '@/components/SkyRaid/models/kit';
 
 const run = (game, seconds) => {
