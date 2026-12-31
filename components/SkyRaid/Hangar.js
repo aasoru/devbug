@@ -3,7 +3,8 @@
 import { useId, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { priceOf, repairCost, UPGRADES } from './progress';
+import { owns, priceOf, repairCost, UPGRADES } from './progress';
+import { WEAPONS } from './weapons';
 
 // Outside the component, so React calls it once, on opening (see SettingsPanel).
 const focusFirstControl = (el) => el?.querySelector('button')?.focus();
@@ -32,12 +33,13 @@ function Item({ name, info, steps, action, onPress }) {
   );
 }
 
-// The hangar: the player's credits, the upgrades for sale (each in steps) and, between levels,
-// a repair of the plane (health: its health now, null before a game, when it's always full).
-// onBuy(item) and onRepair() return whether it went through. What happened is said in a status
+// The hangar: the player's credits, the upgrades for sale (each in steps), between levels a repair
+// of the plane (health: its health now, null before a game, when it's always full), and the
+// weapons: one is fitted, and buying one fits it.
+// onBuy(item), onFit(weapon) and onRepair() return whether it went through. What happened is said in a status
 // line, so screen readers hear it too. A dialog like the settings: focus moves in, Esc or Back
 // closes it.
-export function Hangar({ t, progress, health, maxHealth, onBuy, onRepair, onClose }) {
+export function Hangar({ t, progress, health, maxHealth, onBuy, onFit, onRepair, onClose }) {
   const [said, say] = useState('');
   const short = (price) => say(t('short', price - progress.credits));
 
@@ -46,6 +48,10 @@ export function Hangar({ t, progress, health, maxHealth, onBuy, onRepair, onClos
     if (price === null) say(t('maxed'));
     else if (onBuy(item)) say(t('bought', t(`${item}Upgrade`)));
     else short(price);
+  };
+  const fit = (weapon) => {
+    if (onFit(weapon)) say(t('nowFitted', t('weaponName', weapon)));
+    else short(WEAPONS[weapon].price);
   };
   const cost = health === null ? 0 : repairCost(health, maxHealth);
   const repair = () => {
@@ -58,7 +64,7 @@ export function Hangar({ t, progress, health, maxHealth, onBuy, onRepair, onClos
     <>
       <h2 className="text-2xl font-bold">{t('hangar')}</h2>
       <p data-testid="sky-raid-credits" className="font-semibold">{t('credits', progress.credits)}</p>
-      <ul ref={focusFirstControl} className="flex w-72 flex-col gap-3">
+      <ul ref={focusFirstControl} className="flex w-72 max-w-full flex-col gap-3">
         {Object.keys(UPGRADES).map((item) => {
           const price = priceOf(progress, item);
           return (
@@ -80,6 +86,18 @@ export function Hangar({ t, progress, health, maxHealth, onBuy, onRepair, onClos
             onPress={repair}
           />
         )}
+      </ul>
+      <h3 className="font-semibold">{t('weapons')}</h3>
+      <ul className="flex w-72 max-w-full flex-col gap-3">
+        {Object.entries(WEAPONS).map(([weapon, { price }]) => (
+          <Item
+            key={weapon}
+            name={t('weaponName', weapon)}
+            info={t('weaponInfo', weapon)}
+            action={weapon === progress.weapon ? t('fitted') : owns(progress, weapon) ? t('fit') : t('buy', price)}
+            onPress={() => fit(weapon)}
+          />
+        ))}
       </ul>
       <p role="status" data-testid="sky-raid-hangar-said" className="min-h-5 text-sm">{said}</p>
       <Button variant="secondary" className="w-48" onClick={onClose}>{t('back')}</Button>

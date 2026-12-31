@@ -27,11 +27,11 @@ const newHud = (level, plane) => ({
 //   sound — useSoundEffects'; recordBest — useBestScore's
 // Returns the game's ref, the debug's cheats ref, phase, hud, earned (credits the last cleared
 // level brought in), startLevel, the moves (start, resume, pause, pauseIfPlaying, quit,
-// nextLevel), changeSettings (the settings' change, and what it means for the game), buy and
-// repair (the hangar's), and onChange (for the scene's reports).
+// nextLevel), changeSettings (the settings' change, and what it means for the game), buy, fitWeapon
+// and repair (the hangar's), and onChange (for the scene's reports).
 export function useGameFlow({ frameRef, settings, updateSettings, progress, changeProgress, sound, recordBest }) {
   const [phase, setPhase] = useState('menu');
-  const plane = planeFor(progress.upgrades);
+  const plane = planeFor(progress);
   const startLevel = Math.min(settings.startLevel, progress.reached); // only levels reached
   const [firstGame] = useState(() => fresh(startLevel, settings.difficulty, plane)); // made once, not on every render
   const game = useRef(firstGame);
@@ -105,7 +105,8 @@ export function useGameFlow({ frameRef, settings, updateSettings, progress, chan
     quit,
     nextLevel: goOn,
     changeSettings,
-    buy: (item) => Boolean(campaign.buy(item, phase === 'menu')),
+    buy: (item) => campaign.buy(item, phase === 'menu'),
+    fitWeapon: (weapon) => campaign.fitWeapon(weapon, phase === 'menu'),
     repair: campaign.repair,
     onChange,
   };

@@ -218,6 +218,29 @@ test.describe('Sky Raid', () => {
     await expect(page.getByRole('button', { name: 'Buy · 700' })).toHaveAccessibleDescription(/Armor.*1 of 3/);
   });
 
+  test('the hangar sells weapons: buying one fits it, and it is remembered; the twin guns can be fitted back', async ({ page }) => {
+    await open(page);
+    await page.evaluate(() => localStorage.setItem('sky-raid:progress', JSON.stringify({ credits: 900, reached: 1, upgrades: {} })));
+    await reload(page);
+    await page.getByRole('button', { name: 'Hangar' }).click();
+    const said = page.getByTestId('sky-raid-hangar-said');
+    await expect(page.getByRole('button', { name: 'Fitted' })).toHaveAccessibleDescription(/Twin guns/);
+    await page.getByRole('button', { name: 'Buy · 800' }).click();
+    await expect(said).toHaveText('Homing shots: fitted');
+    await expect(page.getByTestId('sky-raid-credits')).toHaveText('Credits 100');
+    await reload(page);
+    await page.getByRole('button', { name: 'Hangar' }).click();
+    await expect(page.getByRole('button', { name: 'Fitted' })).toHaveAccessibleDescription(/Homing shots/);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Start' }).click(); // it plays with them, with no errors
+    await expect(page.getByTestId('sky-raid-level')).toHaveText(/Level 1 · 0:0[3-9]/, { timeout: 10_000 });
+    await page.keyboard.press('p');
+    await page.getByRole('button', { name: 'Quit to menu' }).click();
+    await page.getByRole('button', { name: 'Hangar' }).click();
+    await page.getByRole('button', { name: 'Fit', exact: true }).click();
+    await expect(said).toHaveText('Twin guns: fitted');
+  });
+
   test('the sound switch in the settings and M switch the sound, and it is remembered', async ({ page }) => {
     await open(page);
     await expect(page.getByRole('button', { name: 'Sound' })).toHaveCount(0); // not in the play area

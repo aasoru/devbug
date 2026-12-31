@@ -80,6 +80,7 @@ export default function Game() {
     openSettings: () => panels.open('settings'),
     openHangar: () => panels.open('hangar'),
     buy: flow.buy,
+    fitWeapon: flow.fitWeapon,
     repair: flow.repair,
     openDebug: DEBUG ? () => panels.open('debug') : undefined, // the pause menu offers it in development
     closePanel: panels.close,

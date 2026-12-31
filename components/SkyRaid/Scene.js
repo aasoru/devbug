@@ -32,17 +32,8 @@ function Swarm({ ref, geometry, color, emissive, max }) {
 }
 
 const dummy = new Object3D();
-const place = (mesh, items, z = 0) => {
-  const count = Math.min(items.length, mesh.instanceMatrix.count);
-  for (let i = 0; i < count; i++) {
-    dummy.position.set(items[i].x, items[i].y, z);
-    dummy.updateMatrix();
-    mesh.setMatrixAt(i, dummy.matrix);
-  }
-  mesh.count = count;
-  mesh.instanceMatrix.needsUpdate = true;
-};
-// The enemies' shots of one `kind`, each pointing where it flies (a missile reads as one).
+// The shots of one `kind`, the plane's or the enemies', each pointing where it flies (a missile, or
+// a homing shot, reads as one).
 const placeShots = (mesh, shots, kind) => {
   let n = 0;
   for (const shot of shots) {
@@ -78,6 +69,7 @@ export function Scene({ game, playing, level, wide, keys, autoFire, sound, onCha
   const blasts = useRef(null);
   const pickups = useRef(null);
   const shots = useRef(null);
+  const homing = useRef(null);
   const enemyShots = useRef(null);
   const missiles = useRef(null);
   const pointer = usePointerTarget(playing);
@@ -87,6 +79,9 @@ export function Scene({ game, playing, level, wide, keys, autoFire, sound, onCha
   const shotGeometry = useMemo(() => new SphereGeometry(RULES.shotRadius, 8, 8), []);
   // Longer and orange: worth more damage than a plain shot (damage.js), so it must look it.
   const missileGeometry = useMemo(() => new ConeGeometry(RULES.shotRadius, RULES.shotRadius * 5, 8), []);
+
+  // The plane's homing shots: small darts, so the curve they fly can be seen.
+  const homingGeometry = useMemo(() => new ConeGeometry(RULES.shotRadius, RULES.shotRadius * 4, 8), []);
 
   useFrame((_, delta) => {
     const g = game.current;
@@ -127,7 +122,8 @@ export function Scene({ game, playing, level, wide, keys, autoFire, sound, onCha
     beams.current.draw(g.boss, calm, g.time);
     blasts.current.draw(g.blasts, calm);
     pickups.current.draw(g.pickups, calm);
-    place(shots.current, g.shots);
+    placeShots(shots.current, g.shots, 'twin');
+    placeShots(homing.current, g.shots, 'homing');
     placeShots(enemyShots.current, g.enemyShots, 'shot');
     placeShots(missiles.current, g.enemyShots, 'missile');
     const spread = Math.ceil(g.power.spread);
@@ -172,6 +168,7 @@ export function Scene({ game, playing, level, wide, keys, autoFire, sound, onCha
       <Pickups ref={pickups} />
       <Explosions ref={blasts} />
       <Swarm ref={shots} geometry={shotGeometry} color="#fde047" emissive="#facc15" max={MAX_SHOTS} />
+      <Swarm ref={homing} geometry={homingGeometry} color="#5eead4" emissive="#2dd4bf" max={MAX_SHOTS} />
       <Swarm ref={enemyShots} geometry={shotGeometry} color="#f472b6" emissive="#db2777" max={MAX_SHOTS} />
       <Swarm ref={missiles} geometry={missileGeometry} color="#fb923c" emissive="#ea580c" max={MAX_SHOTS} />
     </>

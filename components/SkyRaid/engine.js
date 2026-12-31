@@ -16,6 +16,7 @@ import { enemyAt, enemyFire, ENEMY_TYPES, HIT_FLASH, moveEnemy } from './enemies
 import { HALF_H, HALF_W } from './field';
 import { LEVEL_COUNT, levelWaves, LULL } from './levels';
 import { collect, maybeDrop, noPowers, PICKUP, SHIELD_GRACE, shotInterval, volley, wearOff } from './powerUps';
+import { FIRST_WEAPON, homeIn, WEAPONS } from './weapons';
 
 
 export const RULES = {
@@ -61,8 +62,9 @@ export function makeRandom(seed) {
 }
 
 // The plane before any upgrade (progress.js makes the upgraded one): its full health, how much
-// faster than RULES.shotEvery it fires, and whether every level starts with the shield up.
-export const BASE_PLANE = { maxHealth: MAX_HEALTH, fireRate: 1, shieldEachLevel: false };
+// faster than RULES.shotEvery it fires, whether every level starts with the shield up, and what
+// its guns fire (weapons.js).
+export const BASE_PLANE = { maxHealth: MAX_HEALTH, fireRate: 1, shieldEachLevel: false, weapon: FIRST_WEAPON };
 
 // level: the level to start at (the start screen lets the player pick one). plane: what the
 // hangar's upgrades make of it (BASE_PLANE without any). difficulty: one of DIFFICULTIES, for the
@@ -94,7 +96,8 @@ export function createGame(seed = Date.now(), { level = 1, plane = BASE_PLANE, d
     invulnerable: 0,
     wreck: 0, // s left of the player's crash; above 0 the plane is down
     player: { x: 0, y: RULES.playerY, vx: 0, vy: 0 },
-    shots: [], // the player's: { x, y, vx }
+    // The player's: { x, y, vx, vy, kind (a weapon) }. All but the homing ones fly on up at RULES.shotSpeed.
+    shots: [],
     enemyShots: [], // { x, y, vx, vy, kind: 'shot' | 'missile' } (see damage.js)
     enemies: [], // see enemyAt in enemies.js
     blasts: [], // explosions: { x, y, kind (an enemy type or 'player'), age }
@@ -172,12 +175,14 @@ function blowUp(game, { x, y }, kind) {
 // Firing, a volley (two shots side by side, four with spread) at the gun's pace. Not firing, the gun stays
 // ready: pressing fire shoots at once.
 function fire(game, input, dt) {
-  const { player, power } = game;
+  const { player, power, plane } = game;
   game.nextShot -= dt;
   if (input.fire && game.nextShot <= 0) {
-    for (const { side, vx } of volley(power)) game.shots.push({ x: player.x + side * RULES.gunX, y: player.y + RULES.playerRadius, vx });
+    for (const { side, vx } of volley(power)) {
+      game.shots.push({ x: player.x + side * RULES.gunX, y: player.y + RULES.playerRadius, vx, vy: RULES.shotSpeed, kind: plane.weapon });
+    }
     game.events.push({ type: 'shot' });
-    game.nextShot += shotInterval(power, RULES.shotEvery / game.plane.fireRate);
+    game.nextShot += shotInterval(power, RULES.shotEvery / (plane.fireRate * WEAPONS[plane.weapon].rate));
   } else if (game.nextShot < 0) {
     game.nextShot = 0;
   }
@@ -340,6 +345,10 @@ export function stepGame(game, input = {}, rawDt = 0) {
   if (game.stage === 'cleared' && game.stageTime >= RULES.clearedFor) game.cleared = true;
 
   for (const shot of game.shots) {
+    if (shot.kind === 'homing') {
+      homeIn(shot, game, dt);
+      continue;
+    }
     shot.x += shot.vx * dt;
     shot.y += RULES.shotSpeed * dt;
   }

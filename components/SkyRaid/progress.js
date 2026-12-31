@@ -1,5 +1,6 @@
 // Sky Raid's progress, without React or the browser: what the player keeps from game to game
-// (credits, the upgrades bought in the hangar, the furthest level reached), the hangar's prices,
+// (credits, the upgrades and weapons bought in the hangar, the weapon fitted, the furthest level
+// reached), the hangar's prices,
 // and what the upgrades make of the plane. Credits are earned alongside points and kept apart
 // from them: spending never lowers a score, so the best score still says how well one plays.
 // Anything missing or broken in a stored copy falls back to the start, so it can never break the
@@ -7,6 +8,7 @@
 
 import { BASE_PLANE } from './engine';
 import { LEVEL_COUNT } from './levels';
+import { FIRST_WEAPON, WEAPONS } from './weapons';
 
 export const PROGRESS_KEY = 'sky-raid:progress';
 // Enemies score in proportion to how many hits they take (enemies.js), and a good player downs
@@ -26,7 +28,10 @@ export const UPGRADES = {
 };
 const ITEMS = Object.keys(UPGRADES);
 
-export const newProgress = () => ({ credits: 0, reached: 1, upgrades: { armor: 0, firepower: 0, shield: 0 } });
+// weapons: those bought (the first one comes with the plane); weapon: the one fitted.
+export const newProgress = () => ({
+  credits: 0, reached: 1, upgrades: { armor: 0, firepower: 0, shield: 0 }, weapons: [], weapon: FIRST_WEAPON,
+});
 
 // stored: the JSON kept from an earlier visit (or null).
 export function readProgress(stored) {
@@ -44,6 +49,8 @@ export function readProgress(stored) {
     const steps = saved.upgrades?.[item];
     if (Number.isInteger(steps) && steps >= 0 && steps <= UPGRADES[item].prices.length) progress.upgrades[item] = steps;
   }
+  if (Array.isArray(saved.weapons)) progress.weapons = Object.keys(WEAPONS).filter((name) => WEAPONS[name].price > 0 && saved.weapons.includes(name));
+  if (Object.hasOwn(WEAPONS, saved.weapon) && owns(progress, saved.weapon)) progress.weapon = saved.weapon;
   return progress;
 }
 
@@ -60,6 +67,16 @@ export function buy(progress, item) {
   return { ...progress, credits: progress.credits - price, upgrades: { ...progress.upgrades, [item]: progress.upgrades[item] + 1 } };
 }
 
+export const owns = (progress, weapon) => WEAPONS[weapon].price === 0 || progress.weapons.includes(weapon);
+
+// Progress with `weapon` fitted, bought first if it isn't owned yet; null if it's too dear.
+export function fit(progress, weapon) {
+  if (owns(progress, weapon)) return { ...progress, weapon };
+  const { price } = WEAPONS[weapon];
+  if (price > progress.credits) return null;
+  return { ...progress, credits: progress.credits - price, weapons: [...progress.weapons, weapon], weapon };
+}
+
 // Progress after a game banks `credits` and has made it to level `reached`.
 export const bank = (progress, credits, reached = progress.reached) => ({
   ...progress,
@@ -73,9 +90,10 @@ export const spend = (progress, credits) => (credits > progress.credits ? null :
 // What a full repair costs, from `health` up to `maxHealth`.
 export const repairCost = (health, maxHealth) => Math.ceil(Math.max(0, maxHealth - health) * REPAIR_PRICE);
 
-// The plane the upgrades make (see BASE_PLANE in engine.js).
-export const planeFor = ({ armor, firepower, shield }) => ({
+// The plane the upgrades and the weapon fitted make (see BASE_PLANE in engine.js).
+export const planeFor = ({ upgrades: { armor, firepower, shield }, weapon }) => ({
   maxHealth: BASE_PLANE.maxHealth + armor * UPGRADES.armor.step,
   fireRate: BASE_PLANE.fireRate + firepower * UPGRADES.firepower.step,
   shieldEachLevel: shield > 0,
+  weapon,
 });

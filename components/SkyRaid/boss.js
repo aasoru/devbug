@@ -83,11 +83,12 @@ export function bossFire(boss, game, dt, often = 1) {
   if (!boss.entering) fireGuns(boss, game, dt, often);
 }
 
-// Whether a standing turret lies straight ahead of a shot (radius r) coming up from below.
+// Whether a standing turret lies ahead of a shot (radius r) coming up from below: straight ahead,
+// or anywhere further up for a homing one, which is turning toward it (weapons.js).
 // Turrets stand up from the hull, so such a shot flies over the hull to its turret: the shield
 // mustn't stop it on the way (the hull's edge is lower down than most turrets).
 const turretAhead = (boss, shot, r) =>
-  boss.turrets.some((turret) => turret.hp > 0 && Math.abs(shot.x - boss.x - turret.dx) < turret.r + r && shot.y < boss.y + turret.dy);
+  boss.turrets.some((turret) => turret.hp > 0 && shot.y < boss.y + turret.dy && (shot.kind === 'homing' || Math.abs(shot.x - boss.x - turret.dx) < turret.r + r));
 
 // One of the player's shots (radius r) against the boss: a turret it touches loses a point of
 // life, else the core does, unless it's shielded. Returns 'hit', 'deflected' or null (a miss, or

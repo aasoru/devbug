@@ -9,6 +9,7 @@
 //   heavy  — slow and tough, fires at the player: take it down before it fills the screen
 
 import { pathPoint } from './paths';
+import { steer } from './steering';
 
 // A diver chases the player as soon as it shows up (at the top, or at the end of its path), at `speed` (well under the
 // player's), turning at most `turn` rad/s toward it, for `chase` seconds; then it flies on straight
@@ -111,18 +112,6 @@ function followPath(enemy, dt) {
   if (enemy.along < path.length) return;
   enemy.path = null;
   enemy.centre = x;
-}
-
-// Turns an enemy's velocity toward `player` by at most `maxTurn` radians, keeping its speed.
-function steer(enemy, player, maxTurn) {
-  const heading = Math.atan2(enemy.vy, enemy.vx);
-  const wanted = Math.atan2(player.y - enemy.y, player.x - enemy.x);
-  // The difference wrapped to -π..π, so it turns the short way round.
-  const difference = Math.atan2(Math.sin(wanted - heading), Math.cos(wanted - heading));
-  const turned = heading + Math.max(-maxTurn, Math.min(maxTurn, difference));
-  const speed = Math.hypot(enemy.vx, enemy.vy);
-  enemy.vx = Math.cos(turned) * speed;
-  enemy.vy = Math.sin(turned) * speed;
 }
 
 // Counts down an enemy's fire timer by dt; when it runs out with the enemy over the field (`halfW`
