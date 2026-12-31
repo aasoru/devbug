@@ -6,7 +6,8 @@ import { ConeGeometry, CylinderGeometry, SphereGeometry } from 'three';
 
 import { Backdrop } from '@/components/shooter/Backdrop';
 import { Explosions } from '@/components/shooter/Explosions';
-import { TILTED, useFieldCamera } from '@/components/shooter/hooks/useFieldCamera';
+import { TILTED } from '@/components/shooter/framing';
+import { useFieldCamera } from '@/components/shooter/hooks/useFieldCamera';
 import { usePointerTarget } from '@/components/shooter/hooks/usePointerTarget';
 import { usePrefersReducedMotion } from '@/components/shooter/hooks/usePrefersReducedMotion';
 import { Lighting } from '@/components/shooter/Lighting';

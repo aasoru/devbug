@@ -6,7 +6,7 @@ import { Canvas } from '@react-three/fiber';
 
 import { useFullscreen } from '@/hooks/useFullscreen';
 import { frameClasses } from '@/components/shooter/frame';
-import { TILTED } from '@/components/shooter/hooks/useFieldCamera';
+import { TILTED } from '@/components/shooter/framing';
 import { useKeyboardControls } from '@/components/shooter/hooks/useKeyboardControls';
 import { usePageHidden } from '@/components/shooter/hooks/usePageHidden';
 import { usePanel } from '@/components/shooter/hooks/usePanel';
