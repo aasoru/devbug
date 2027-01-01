@@ -5,6 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import { Vector3 } from 'three';
 
 import { makeRandom } from './engine';
+import { SHEEN } from './models/flatLight';
 import { makeLand } from './models/groundModels';
 import { GROUND, GROUND_SPEED, layoutGround, TERRAINS } from './terrain';
 import { depthScale } from './perspective';
@@ -44,7 +45,7 @@ function Scenery({ geometry, matrices }) {
   };
   return (
     <instancedMesh ref={fill} args={[geometry, undefined, matrices.length]} frustumCulled={false}>
-      <meshStandardMaterial vertexColors roughness={0.9} metalness={0} />
+      <meshLambertMaterial vertexColors emissive={SHEEN} />
     </instancedMesh>
   );
 }
@@ -61,7 +62,7 @@ function Land({ ref, index }) {
       {COPIES.map((i) => (
         <group key={i} position={[0, i * GROUND.height, 0]}>
           <mesh geometry={land}>
-            <meshStandardMaterial vertexColors roughness={0.95} metalness={0} />
+            <meshBasicMaterial vertexColors />
           </mesh>
           {Object.entries(pieces).map(([kind, scenery]) => <Scenery key={kind} {...scenery} />)}
         </group>

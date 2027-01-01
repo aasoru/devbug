@@ -12,6 +12,7 @@ import { Explosions } from './Explosions';
 import { Lighting } from './Lighting';
 import { Pickups } from './Pickups';
 import { RULES, stepGame } from './engine';
+import { showInstances } from './instances';
 import { shakeAt } from './shake';
 import { useFieldCamera } from './hooks/useFieldCamera';
 import { usePointerTarget } from './hooks/usePointerTarget';
@@ -46,8 +47,7 @@ const placeShots = (mesh, shots, kind) => {
     mesh.setMatrixAt(n++, dummy.matrix);
   }
   dummy.rotation.set(0, 0, 0);
-  mesh.count = n;
-  mesh.instanceMatrix.needsUpdate = true;
+  showInstances(mesh, n);
 };
 
 // What the game is told each frame (one object, reused).

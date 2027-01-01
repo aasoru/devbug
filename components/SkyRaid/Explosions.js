@@ -5,6 +5,7 @@ import { AdditiveBlending, BoxGeometry, Color, Object3D, PlaneGeometry } from 't
 
 import { blastLife } from './engine';
 import { useGlowTexture } from './hooks/useGlowTexture';
+import { showInstances } from './instances';
 import { WEAPONS } from './weapons';
 
 // Every explosion on screen: a fireball (a soft halo in the enemy's colour around a white-hot
@@ -93,11 +94,8 @@ export function Explosions({ ref }) {
           sparks.current.setColorAt(s, tint.copy(COLORS[blast.kind]).lerp(WHITE, 0.4).multiplyScalar(1 - t));
         }
       }
-      for (const [mesh, count] of [[fireballs.current, f], [sparks.current, s]]) {
-        mesh.count = count;
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.instanceColor.needsUpdate = true;
-      }
+      showInstances(fireballs.current, f);
+      showInstances(sparks.current, s);
     },
   }), []);
 

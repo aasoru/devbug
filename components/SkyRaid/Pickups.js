@@ -5,6 +5,7 @@ import { AdditiveBlending, Color, Object3D, PlaneGeometry, TorusGeometry } from 
 
 import { POWER_UPS } from './powerUps';
 import { useGlowTexture } from './hooks/useGlowTexture';
+import { showInstances } from './instances';
 import { makePowerUpModels, POWER_UP_COLORS } from './models/powerUpModels';
 
 const KINDS = Object.keys(POWER_UPS);
@@ -62,16 +63,8 @@ export function Pickups({ ref }) {
         halos.current.setColorAt(h, tint.copy(HALO_COLORS[pickup.kind]).multiplyScalar(HALO_BRIGHTNESS));
         h += 1;
       }
-      for (const kind of KINDS) {
-        const mesh = meshes.current[kind];
-        mesh.count = count[kind];
-        mesh.instanceMatrix.needsUpdate = true;
-      }
-      for (const mesh of [halos.current, rings.current]) {
-        mesh.count = h;
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.instanceColor.needsUpdate = true;
-      }
+      for (const kind of KINDS) showInstances(meshes.current[kind], count[kind]);
+      for (const mesh of [halos.current, rings.current]) showInstances(mesh, h);
     },
   }), []);
 
