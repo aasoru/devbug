@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { test, expect, GAME_LOAD, meetFirstWave, SMALL_WINDOW, EVERY_PAGE } from './fixtures';
+import { test, expect, GAME_CLOCK, GAME_LOAD, meetFirstWave, SMALL_WINDOW, EVERY_PAGE } from './fixtures';
 import { makePng } from './png';
 
 // WCAG 2.2 level AA, checked by axe-core (CLAUDE.md, "Usability & accessibility"). axe catches
@@ -110,6 +110,7 @@ for (const scheme of ['light', 'dark']) {
     });
 
     test('kestrel in use: hangar, starting over, playing, paused, shot down', async ({ page }) => {
+      test.slow(); // GAME_CLOCK is as long as a whole test's usual limit
       await page.addInitScript(() => localStorage.setItem('kestrel:pilot', JSON.stringify({ credits: 1000, energy: 1, extra: 0, weapons: ['micro', 'interceptor'] })));
       await page.goto('/kestrel');
       await expect(page.getByRole('application', { name: /Kestrel/ }).locator('canvas')).toBeVisible(GAME_LOAD);
@@ -126,7 +127,7 @@ for (const scheme of ['light', 'dark']) {
       await expectAccessible(page, 'kestrel paused');
       await page.keyboard.press('p');
       await meetFirstWave(page);
-      await expect(page.getByRole('heading', { name: 'Shot down' })).toBeVisible({ timeout: 25_000 });
+      await expect(page.getByRole('heading', { name: 'Shot down' })).toBeVisible(GAME_CLOCK);
       await expectAccessible(page, 'kestrel shot down');
     });
 

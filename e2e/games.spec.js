@@ -1,4 +1,4 @@
-import { test, expect, GAME_LOAD } from './fixtures';
+import { test, expect, GAME_CLOCK, GAME_LOAD } from './fixtures';
 
 test.describe('Sky Raid', () => {
   const game = (page) => page.getByRole('application', { name: /Sky Raid/ });
@@ -13,6 +13,7 @@ test.describe('Sky Raid', () => {
   };
 
   test('loads, starts with the button or Enter, pauses and resumes with P or Esc', async ({ page }) => {
+    test.slow(); // GAME_CLOCK is as long as a whole test's usual limit
     await open(page);
     await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
     const health = page.getByRole('meter', { name: 'Health' });
@@ -24,7 +25,7 @@ test.describe('Sky Raid', () => {
     await expect(page.getByRole('button', { name: 'Start' })).toBeHidden();
     await expect(game(page)).toBeFocused(); // ready for the keys
     await expect(page.getByRole('status')).toHaveText('Level 1'); // announced as the game starts
-    await expect(page.getByTestId('sky-raid-level')).toHaveText(/Level 1 · 0:0[1-9]/); // the clock runs
+    await expect(page.getByTestId('sky-raid-level')).toHaveText(/Level 1 · 0:0[1-9]/, GAME_CLOCK); // the clock runs
 
     await page.keyboard.press('p');
     await expect(page.getByText('Paused')).toBeVisible();
@@ -166,6 +167,7 @@ test.describe('Sky Raid', () => {
   });
 
   test('an even level flies over land, and plays as it does in space', async ({ page }) => {
+    test.slow(); // GAME_CLOCK is as long as a whole test's usual limit
     await open(page);
     await page.evaluate(() => localStorage.setItem('sky-raid:progress', JSON.stringify({ credits: 0, reached: 2, upgrades: {} })));
     await reload(page);
@@ -174,10 +176,11 @@ test.describe('Sky Raid', () => {
     await expect(page.getByRole('status')).toHaveText('Level 2');
     // Past the dimming into the land and well into it: drawing the ground raises no errors (the
     // fixtures fail the test on any).
-    await expect(page.getByTestId('sky-raid-level')).toHaveText(/Level 2 · 0:0[3-9]/, { timeout: 10_000 });
+    await expect(page.getByTestId('sky-raid-level')).toHaveText(/Level 2 · 0:0[3-9]/, GAME_CLOCK);
   });
 
   test('the difficulty is picked on the start screen, remembered, and played', async ({ page }) => {
+    test.slow(); // GAME_CLOCK is as long as a whole test's usual limit
     await open(page);
     const difficulty = page.getByRole('combobox', { name: 'Difficulty' });
     await expect(difficulty).toHaveValue('normal');
@@ -185,7 +188,7 @@ test.describe('Sky Raid', () => {
     await reload(page);
     await expect(difficulty).toHaveValue('hard');
     await page.getByRole('button', { name: 'Start' }).click();
-    await expect(page.getByTestId('sky-raid-level')).toHaveText(/Level 1 · 0:0[1-9]/);
+    await expect(page.getByTestId('sky-raid-level')).toHaveText(/Level 1 · 0:0[1-9]/, GAME_CLOCK);
   });
 
   test('the hangar sells upgrades for credits, says what happened, and remembers them', async ({ page }) => {
@@ -219,6 +222,7 @@ test.describe('Sky Raid', () => {
   });
 
   test('the hangar sells weapons: buying one fits it, and it is remembered; the twin guns can be fitted back', async ({ page }) => {
+    test.slow(); // GAME_CLOCK is as long as a whole test's usual limit
     await open(page);
     await page.evaluate(() => localStorage.setItem('sky-raid:progress', JSON.stringify({ credits: 900, reached: 1, upgrades: {}, weapons: ['piercing', 'missiles'] })));
     await reload(page);
@@ -233,7 +237,7 @@ test.describe('Sky Raid', () => {
     await expect(page.getByRole('button', { name: 'Fitted' })).toHaveAccessibleDescription(/Homing shots/);
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Start' }).click(); // it plays with them, with no errors
-    await expect(page.getByTestId('sky-raid-level')).toHaveText(/Level 1 · 0:0[3-9]/, { timeout: 10_000 });
+    await expect(page.getByTestId('sky-raid-level')).toHaveText(/Level 1 · 0:0[3-9]/, GAME_CLOCK);
     await page.keyboard.press('p');
     await page.getByRole('button', { name: 'Quit to menu' }).click();
     await page.getByRole('button', { name: 'Hangar' }).click();

@@ -1,4 +1,4 @@
-import { test, expect, GAME_LOAD, meetFirstWave, SMALL_WINDOW } from './fixtures.js';
+import { test, expect, GAME_CLOCK, GAME_LOAD, meetFirstWave, SMALL_WINDOW } from './fixtures.js';
 
 const game = (page) => page.getByRole('application', { name: /Kestrel/ });
 const seconds = async (page) => {
@@ -45,6 +45,7 @@ test.describe('Kestrel', () => {
   });
 
   test('flies with the keys alone: hangar, take off, weapons, bomb, pause', async ({ page }) => {
+    test.slow(); // GAME_CLOCK is as long as a whole test's usual limit
     await open(page, { credits: 0, energy: 100, extra: 500, bombs: 2, weapons: ['interceptor', 'striker'], selected: 'interceptor' });
     await game(page).focus();
     await page.keyboard.press('Enter');
@@ -62,7 +63,7 @@ test.describe('Kestrel', () => {
     await page.waitForTimeout(1200);
     expect(await seconds(page)).toBe(at);
     await page.keyboard.press('Escape');
-    await expect.poll(() => seconds(page)).toBeGreaterThan(at);
+    await expect.poll(() => seconds(page), GAME_CLOCK).toBeGreaterThan(at);
   });
 
   test('the buttons over the field do the same, and leave the keys working', async ({ page }) => {
@@ -79,13 +80,14 @@ test.describe('Kestrel', () => {
   });
 
   test('shot down, the pilot is back as they took off', async ({ page }) => {
+    test.slow(); // GAME_CLOCK is as long as a whole test's usual limit
     await open(page, { credits: 500, energy: 1, extra: 0, bombs: 1 });
     await page.getByRole('button', { name: 'Hangar' }).click();
     await page.getByRole('button', { name: 'Take off' }).click();
     await page.keyboard.press('b'); // over an empty sea: only to have one less
     await expect(page.getByRole('button', { name: 'Bomb × 0' })).toBeVisible();
     await meetFirstWave(page);
-    await expect(page.getByRole('heading', { name: 'Shot down' })).toBeVisible({ timeout: 25_000 });
+    await expect(page.getByRole('heading', { name: 'Shot down' })).toBeVisible(GAME_CLOCK);
     await page.getByRole('button', { name: 'Hangar' }).click();
     await expect(page.getByTestId('kestrel-credits')).toHaveText('500 credits');
     await expect(page.getByText('1 of 5')).toBeVisible(); // the bomb too
