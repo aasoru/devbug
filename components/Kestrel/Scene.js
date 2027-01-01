@@ -17,6 +17,7 @@ import { EnemyFleets } from './EnemyFleets';
 import { FLIGHT, stepGame } from './engine';
 import { FIELD } from './field';
 import { OVERHEAD } from './framing';
+import { shoreAt } from './missions';
 import { Jet } from './models/Jet';
 import { makePickupModels, PICKUP_COLORS } from './models/pickupModels';
 import { Ray } from './Ray';
@@ -47,6 +48,8 @@ export function Scene({ game, takeOrders, playing, keys, autoFire, sound, onChan
   const pickups = useRef(null);
   const hurt = useRef(Infinity); // s since damage last got through
   const last = useRef(null);
+
+  const shore = () => shoreAt(game.current.mission, game.current.time); // below it the sea covers the land
 
   const step = (g, delta) => {
     // The last input used wins: a key drops the pointer's target until it moves again.
@@ -84,7 +87,7 @@ export function Scene({ game, takeOrders, playing, keys, autoFire, sound, onChan
   return (
     <>
       <Lighting />
-      <Backdrop game={game} field={FIELD} playing={playing} calm={calm} level={1} land={0} terrains={TERRAINS} />
+      <Backdrop game={game} field={FIELD} playing={playing} calm={calm} level={1} land={0} terrains={TERRAINS} bareFrom={shore} />
       <Sea game={game} />
       <Jet ref={plane} calm={calm} hurt={hurt} />
       <EnemyFleets ref={fleets} />

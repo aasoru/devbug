@@ -3,6 +3,8 @@
 import { useImperativeHandle, useMemo, useRef } from 'react';
 import { Color, Object3D } from 'three';
 
+import { showInstances } from './instances';
+
 const MAX_PER_TYPE = 32;
 const FLASH = 4; // how much a hit brightens a hull (it multiplies the hull's own colours)
 
@@ -46,12 +48,7 @@ export function Fleet({ ref, makeModels, pose, shine = flashing }) {
         meshes.current[`${enemy.type}.glow`].setMatrixAt(i, dummy.matrix);
       }
       for (const type of types) {
-        for (const part of ['hull', 'glow']) {
-          const mesh = meshes.current[`${type}.${part}`];
-          mesh.count = count[type];
-          mesh.instanceMatrix.needsUpdate = true;
-          if (part === 'hull') mesh.instanceColor.needsUpdate = true;
-        }
+        for (const part of ['hull', 'glow']) showInstances(meshes.current[`${type}.${part}`], count[type]);
       }
     },
   }), [models, types, pose, shine]);

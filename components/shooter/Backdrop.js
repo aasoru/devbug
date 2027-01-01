@@ -13,8 +13,8 @@ import { TERRAINS } from './terrain';
 // screen the backdrop goes far past the field). Going from space to land or back, the backdrop
 // dims to dark, changes and comes back, rather than cutting: the ships stay in sight throughout.
 // The field's edge takes each level's colour, fading when a level starts. `field`: the game's
-// (field.js). `land`: the index in
-// `terrains` of the land to fly over, or null for space.
+// (field.js). `land`: the index in `terrains` of the land to fly over, or null for space; bareFrom:
+// Ground's, for a land that's covered in part.
 
 const OUTSIDE = { width: 90, height: 100, bottom: -40 }; // past any screen at the field's depth, a wide field on an upright phone too
 const EDGES = ['#38bdf8', '#22d3ee', '#fb923c', '#34d399', '#fbbf24', '#e879f9'].map((hex) => new Color(hex)); // per level
@@ -38,7 +38,7 @@ function makeGeometries({ width, height }) {
   };
 }
 
-export function Backdrop({ game, field, playing, calm, level, land, terrains = TERRAINS }) {
+export function Backdrop({ game, field, playing, calm, level, land, terrains = TERRAINS, bareFrom }) {
   const geometries = useMemo(() => makeGeometries(field), [field]);
   const space = useRef(null);
   const ground = useRef(null);
@@ -68,7 +68,7 @@ export function Backdrop({ game, field, playing, calm, level, land, terrains = T
   return (
     <>
       <Space ref={space} playing={playing} calm={calm} level={level} />
-      <Ground ref={ground} game={game} terrains={terrains} calm={calm} />
+      <Ground ref={ground} game={game} terrains={terrains} calm={calm} bareFrom={bareFrom} />
       <mesh ref={veil} position={[0, OUTSIDE.bottom + OUTSIDE.height / 2, -0.6]} visible={false}>
         <planeGeometry args={[OUTSIDE.width, OUTSIDE.height]} />
         <meshBasicMaterial color={DARK} transparent opacity={0} depthWrite={false} />

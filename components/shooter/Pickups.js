@@ -4,6 +4,7 @@ import { useImperativeHandle, useMemo, useRef } from 'react';
 import { AdditiveBlending, Color, Object3D, PlaneGeometry, TorusGeometry } from 'three';
 
 import { useGlowTexture } from './hooks/useGlowTexture';
+import { showInstances } from './instances';
 
 const MAX_PER_KIND = 8;
 const MODEL_SIZE = 1.25; // drawn a little bigger than built: small shapes get lost in the halo
@@ -62,16 +63,8 @@ export function Pickups({ ref, makeModels, colors }) {
         halos.current.setColorAt(h, tint.copy(tints[pickup.kind]).multiplyScalar(HALO_BRIGHTNESS));
         h += 1;
       }
-      for (const kind of kinds) {
-        const mesh = meshes.current[kind];
-        mesh.count = count[kind];
-        mesh.instanceMatrix.needsUpdate = true;
-      }
-      for (const mesh of [halos.current, rings.current]) {
-        mesh.count = h;
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.instanceColor.needsUpdate = true;
-      }
+      for (const kind of kinds) showInstances(meshes.current[kind], count[kind]);
+      for (const mesh of [halos.current, rings.current]) showInstances(mesh, h);
     },
   }), [kinds, tints]);
 

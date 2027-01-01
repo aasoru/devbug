@@ -2,6 +2,8 @@
 
 import { Object3D } from 'three';
 
+import { showInstances } from './instances';
+
 // Every shot is one instance of a single mesh: one draw, whatever their number, and
 // no React work per frame — their positions are written straight into the instance matrices.
 export function Swarm({ ref, geometry, color, emissive, max }) {
@@ -25,6 +27,5 @@ export const placeShots = (mesh, shots, kind) => {
     mesh.setMatrixAt(n++, dummy.matrix);
   }
   dummy.rotation.set(0, 0, 0);
-  mesh.count = n;
-  mesh.instanceMatrix.needsUpdate = true;
+  showInstances(mesh, n);
 };

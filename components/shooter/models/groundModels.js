@@ -1,6 +1,7 @@
 import { BoxGeometry, CylinderGeometry, DodecahedronGeometry, Matrix4, PlaneGeometry, Quaternion, SphereGeometry, Vector3 } from 'three';
 
 import { GROUND, PIECES } from '../terrain';
+import { litFlat } from './flatLight';
 import { merge, plate } from './parts';
 
 // The ground's kit, built in code like the ships: the land itself (bare ground, fields, roads)
@@ -35,10 +36,11 @@ const BUILDERS = {
 };
 
 // The land (ground, fields, roads and their markings) of `layout` in `colors`. Layers a little
-// apart in z, so none of them flickers through another.
+// apart in z, so none of them flickers through another. Its light is already in its colours
+// (flatLight.js): draw it with a material that takes none.
 function land({ roads, crossings, fields }, colors) {
   const { width, height } = GROUND;
-  return merge([
+  const pieces = [
     [flat(width, height, 0, height / 2, 0), colors.ground],
     ...fields.map((f) => [flat(f.width, f.height, f.x, f.y, 0.01), colors.fields[f.shade]]),
     ...roads.map((road) => [flat(road.width, height, road.x, height / 2, 0.02), colors.road]),
@@ -46,7 +48,8 @@ function land({ roads, crossings, fields }, colors) {
     ...roads.flatMap((road) => Array.from({ length: Math.round(height / ROAD_DASH.every) }, (_, i) => (
       [flat(ROAD_DASH.width, ROAD_DASH.length, road.x, (i + 0.5) * ROAD_DASH.every, 0.03), colors.line]
     ))),
-  ]);
+  ];
+  return merge(pieces.map(([geometry, color]) => [geometry, litFlat(color)]));
 }
 
 // Where each piece of `kind` stands: its matrices.

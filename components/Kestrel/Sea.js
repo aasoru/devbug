@@ -5,6 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import { PlaneGeometry, ShapeGeometry } from 'three';
 
 import { HALF_H } from './field';
+import { litFlat } from '@/components/shooter/models/flatLight';
 import { merge, outline } from '@/components/shooter/models/parts';
 import { sink } from '@/components/shooter/perspective';
 import { makeRandom } from '@/components/shooter/random';
@@ -20,6 +21,7 @@ const LENGTH = 70; // enough for the longest stretch of sea before a shore
 const STEP = 0.4; // units between the points of the shoreline
 const COLORS = { sand: '#5b4f38', foam: '#7f9ba6', water: '#0c2c40', crest: '#1b4a61' };
 const CRESTS = 700;
+const GLOSS = 1.6; // wet: it shines more than the land (flatLight.js)
 
 // The shoreline's height at x: a few waves of different lengths, so it never looks regular.
 const wave = (x) => 0.35 * Math.sin(x * 0.55) + 0.2 * Math.sin(x * 1.3 + 1) + 0.08 * Math.sin(x * 3.1);
@@ -34,15 +36,16 @@ function sheet(edge) {
 
 // The shore at y 0, the sea below it. Layers a little apart in z, so none flickers through another.
 function makeSea() {
+  const lit = Object.fromEntries(Object.entries(COLORS).map(([part, color]) => [part, litFlat(color, GLOSS)])); // it's flat, as the land
   const random = makeRandom(5);
   const crests = Array.from({ length: CRESTS }, () => {
     const width = 0.25 + random() * 0.6;
-    return [new PlaneGeometry(width, 0.035).translate((random() - 0.5) * 48, -1 - random() * (LENGTH - 2), 0.006), COLORS.crest];
+    return [new PlaneGeometry(width, 0.035).translate((random() - 0.5) * 48, -1 - random() * (LENGTH - 2), 0.006), lit.crest];
   });
   return merge([
-    [sheet(0.7), COLORS.sand],
-    [sheet(0.12).translate(0, 0, 0.002), COLORS.foam],
-    [sheet(0).translate(0, 0, 0.004), COLORS.water],
+    [sheet(0.7), lit.sand],
+    [sheet(0.12).translate(0, 0, 0.002), lit.foam],
+    [sheet(0).translate(0, 0, 0.004), lit.water],
     ...crests,
   ]);
 }
@@ -62,7 +65,7 @@ export function Sea({ game }) {
   });
   return (
     <mesh ref={mesh} geometry={sea}>
-      <meshStandardMaterial vertexColors roughness={0.8} metalness={0} />
+      <meshBasicMaterial vertexColors />
     </mesh>
   );
 }

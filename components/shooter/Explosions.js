@@ -4,6 +4,7 @@ import { useImperativeHandle, useMemo, useRef } from 'react';
 import { AdditiveBlending, BoxGeometry, Color, Object3D, PlaneGeometry } from 'three';
 
 import { useGlowTexture } from './hooks/useGlowTexture';
+import { showInstances } from './instances';
 
 // Every explosion on screen: a fireball (a soft halo in the enemy's colour around a white-hot
 // core that dies first) that swells and fades, and sparks flying out of it. Two instanced meshes
@@ -80,11 +81,8 @@ export function Explosions({ ref, looks, life }) {
           sparks.current.setColorAt(s, tint.copy(tints[blast.kind]).lerp(WHITE, 0.4).multiplyScalar(1 - t));
         }
       }
-      for (const [mesh, count] of [[fireballs.current, f], [sparks.current, s]]) {
-        mesh.count = count;
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.instanceColor.needsUpdate = true;
-      }
+      showInstances(fireballs.current, f);
+      showInstances(sparks.current, s);
     },
   }), [looks, life, tints]);
 
