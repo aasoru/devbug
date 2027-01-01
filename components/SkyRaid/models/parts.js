@@ -1,5 +1,5 @@
 import { Color, ExtrudeGeometry, Float32BufferAttribute, LatheGeometry, Shape, SphereGeometry, Vector2 } from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Building blocks for the game's procedural models (enemies, power-ups): simple pieces, and a way
 // to merge many of them, each keeping its own colour, into one geometry, so a whole model draws as
@@ -7,18 +7,20 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const toNonIndexed = (geometry) => (geometry.index ? geometry.toNonIndexed() : geometry);
 
-// Gives every vertex of `geometry` the same colour, so pieces keep theirs once merged.
-function paint(geometry, hex) {
+// Gives every vertex of `geometry` the same colour (a hex, or a Color), so pieces keep theirs once merged.
+function paint(geometry, color) {
   const flat = toNonIndexed(geometry);
-  const { r, g, b } = new Color(hex);
+  const { r, g, b } = new Color(color);
   const colors = new Float32Array(flat.attributes.position.count * 3);
   for (let i = 0; i < colors.length; i += 3) colors.set([r, g, b], i);
   flat.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  flat.deleteAttribute('uv'); // nothing here has a texture
   return flat;
 }
 
-// pieces: [geometry, colour][] → one geometry.
-export const merge = (pieces) => mergeGeometries(pieces.map(([geometry, hex]) => paint(geometry, hex)));
+// pieces: [geometry, colour][] → one geometry. Triangles share the vertices they have in common, so each is
+// worked out once, not up to six times.
+export const merge = (pieces) => mergeVertices(mergeGeometries(pieces.map(([geometry, color]) => paint(geometry, color))));
 
 export const outline = (points) => {
   const shape = new Shape();

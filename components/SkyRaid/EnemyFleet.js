@@ -4,6 +4,7 @@ import { useImperativeHandle, useMemo, useRef } from 'react';
 import { Color, Object3D } from 'three';
 
 import { ENEMY_TYPES, onTheGround } from './enemies';
+import { showInstances } from './instances';
 import { makeEnemyModels } from './models/enemyModels';
 import { sink } from './perspective';
 
@@ -65,12 +66,7 @@ export function EnemyFleet({ ref }) {
         meshes.current[`${enemy.type}.glow`].setMatrixAt(i, dummy.matrix);
       }
       for (const type of TYPES) {
-        for (const part of ['hull', 'glow']) {
-          const mesh = meshes.current[`${type}.${part}`];
-          mesh.count = count[type];
-          mesh.instanceMatrix.needsUpdate = true;
-          if (part === 'hull') mesh.instanceColor.needsUpdate = true;
-        }
+        for (const part of ['hull', 'glow']) showInstances(meshes.current[`${type}.${part}`], count[type]);
       }
     },
   }), []);
