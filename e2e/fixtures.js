@@ -24,6 +24,10 @@ export { expect };
 // than an expectation's usual 5 s.
 export const GAME_LOAD = { timeout: 15_000 };
 
+// For what waits for a game's own clock to move on: without a graphics card (as in CI) the game is
+// drawn by software and runs several times slower than real time.
+export const GAME_CLOCK = { timeout: 30_000 };
+
 // What the user should see for each tool, written out here on purpose (not read from
 // shared/tools.js): a typo in the app's list must fail these tests, not pass them.
 export const TOOLS = [
