@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { createGame, RULES, stepGame } from '@/components/SkyRaid/engine';
-import { HALF_H, HALF_W } from '@/components/SkyRaid/field';
+import { FIELD, HALF_H, HALF_W } from '@/components/SkyRaid/field';
 import { cruise, enemyAt, ENEMY_TYPES, moveEnemy, sideMargin } from '@/components/SkyRaid/enemies';
-import { makePath, pathPoint, PATHS } from '@/components/SkyRaid/paths';
+import { makePath, pathPoint, PATHS } from '@/components/shooter/paths';
 import { schedule } from '@/components/SkyRaid/waves';
 
 const fixed = (value) => () => value;
@@ -23,8 +23,8 @@ describe('Sky Raid side entries', () => {
   it('every path starts off the field on its side, and one from the right is the mirror of one from the left', () => {
     expect(PATHS).toEqual(['hook', 'sweep', 'loop']);
     for (const kind of PATHS) {
-      const left = makePath(kind, { from: 'left', x: -1 });
-      const right = makePath(kind, { from: 'right', x: 1 });
+      const left = makePath(kind, { from: 'left', x: -1 }, FIELD);
+      const right = makePath(kind, { from: 'right', x: 1 }, FIELD);
       expect(left.points[0][0]).toBeLessThan(-HALF_W - 1);
       expect(left.points[0][1]).toBeLessThan(HALF_H);
       expect(right.points.map(([x, y]) => [-x, y])).toEqual(left.points.map(([x, y]) => [x + 0, y]));
@@ -33,22 +33,22 @@ describe('Sky Raid side entries', () => {
   });
 
   it('a hook and a loop end flying down the field; a sweep dips to its lowest point and leaves by the other side', () => {
-    const hook = makePath('hook', { from: 'left', x: 2 });
+    const hook = makePath('hook', { from: 'left', x: 2 }, FIELD);
     expect(at(hook, hook.length).x).toBe(2);
     expect(at(hook, hook.length).dy).toBe(-1); // exactly down: it flies on that way
 
-    const loop = makePath('loop', { from: 'right', x: 1 }); // round its centre at x 1, out by its left side
+    const loop = makePath('loop', { from: 'right', x: 1 }, FIELD); // round its centre at x 1, out by its left side
     const end = at(loop, loop.length);
     expect(end.x).toBeCloseTo(1 - 1.6, 9);
     expect(end.dy).toBe(-1);
 
-    const sweep = makePath('sweep', { from: 'left', low: 2 });
+    const sweep = makePath('sweep', { from: 'left', low: 2 }, FIELD);
     expect(Math.min(...sweep.points.map(([, y]) => y))).toBeCloseTo(2, 2);
     expect(sweep.points.at(-1)[0]).toBeGreaterThan(HALF_W + 1);
   });
 
   it('a point along a path is that far along it, in a straight line between its samples', () => {
-    const path = makePath('loop', { x: 0 });
+    const path = makePath('loop', { x: 0 }, FIELD);
     expect(at(path, 0)).toMatchObject({ x: path.points[0][0], y: path.points[0][1], dx: 1, dy: 0 });
     expect(at(path, -1)).toEqual(at(path, 0));
     expect(at(path, path.length + 5)).toEqual(at(path, path.length));
@@ -73,7 +73,7 @@ describe('Sky Raid side entries', () => {
   });
 
   it('a ship on a path keeps its speed along it, pointing the way it goes, and leaves it at the end', () => {
-    const path = makePath('loop', { x: 0 });
+    const path = makePath('loop', { x: 0 }, FIELD);
     const dart = onPath('dart', path);
     expect(dart.vx).toBeCloseTo(cruise('dart'), 9); // in from the left: heading right
     const took = ride(dart);
@@ -88,8 +88,8 @@ describe('Sky Raid side entries', () => {
   });
 
   it('a weaver swings to either side of its path from the start, and goes on swinging after it without a jerk', () => {
-    const hook = makePath('hook', { from: 'left', x: -1 });
-    for (const path of [hook, makePath('loop', { from: 'right', x: 1 })]) {
+    const hook = makePath('hook', { from: 'left', x: -1 }, FIELD);
+    for (const path of [hook, makePath('loop', { from: 'right', x: 1 }, FIELD)]) {
       const weaver = onPath('weaver', path);
       let furthest = 0;
       while (weaver.y > -HALF_H) {
@@ -111,7 +111,7 @@ describe('Sky Raid side entries', () => {
   });
 
   it('at the end of its path a diver starts chasing', () => {
-    const diver = onPath('diver', makePath('hook', { from: 'right', x: 2 }));
+    const diver = onPath('diver', makePath('hook', { from: 'right', x: 2 }, FIELD));
     ride(diver);
     expect(diver.diving).toBe(false);
     moveEnemy(diver, { x: -4, y: RULES.playerY }, 1 / 60);
@@ -120,7 +120,7 @@ describe('Sky Raid side entries', () => {
   });
 
   it('in a game, a ship coming in from the side isn’t taken off the field nor fires before it’s over it', () => {
-    const path = makePath('sweep', { from: 'left' });
+    const path = makePath('sweep', { from: 'left' }, FIELD);
     const game = Object.assign(createGame(3), { waves: [{ at: 0, type: 'dart', x: path.points[0][0], y: path.points[0][1], speed: cruise('dart'), path }], health: 1e9 });
     let seen = false;
     let fired = 0;

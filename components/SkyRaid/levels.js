@@ -61,7 +61,7 @@ export const LEVELS = [
   // 4 — heavies come in, escorted, and turrets on the ground.
   [
     { at: 0, formation: 'line', type: 'dart', count: 5 },
-    { at: 4, formation: 'escort', type: 'heavy', count: 2 },
+    { at: 4, formation: 'escort', type: 'heavy', count: 2, escort: 'dart' },
     { at: 9, formation: 'escort', type: 'turret', count: 2, escort: 'depot', x: -3 },
     { at: 14, formation: 'pincer', type: 'diver', count: 2 },
     { at: 18, path: 'hook', from: 'left', type: 'weaver', count: 3, x: -1 },
@@ -79,14 +79,14 @@ export const LEVELS = [
     { at: 0, formation: 'vee', type: 'dart', count: 7 },
     { at: 5, formation: 'line', type: 'weaver', count: 3, gap: 1.4 },
     { at: 9, formation: 'pincer', type: 'diver', count: 4, gap: 4 },
-    { at: 14, formation: 'escort', type: 'heavy', count: 2, x: -2 },
-    { at: 18, formation: 'escort', type: 'heavy', count: 2, x: 2 },
+    { at: 14, formation: 'escort', type: 'heavy', count: 2, x: -2, escort: 'dart' },
+    { at: 18, formation: 'escort', type: 'heavy', count: 2, x: 2, escort: 'dart' },
     { at: 26, path: 'loop', from: 'left', type: 'dart', count: 7, x: -1 },
     { at: 30, formation: 'column', type: 'diver', count: 3, gap: 4, x: -2 },
     { at: 32, formation: 'column', type: 'diver', count: 3, gap: 4, x: 2 },
     { at: 37, path: 'sweep', from: 'right', type: 'dart', count: 6 },
     { at: 41, formation: 'column', type: 'weaver', count: 5 },
-    { at: 47, formation: 'escort', type: 'heavy', count: 4 },
+    { at: 47, formation: 'escort', type: 'heavy', count: 4, escort: 'dart' },
   ],
   // 6 — second lap: waves overlap.
   [
@@ -97,7 +97,7 @@ export const LEVELS = [
     { at: 10, path: 'sweep', from: 'left', type: 'dart', count: 7, low: 1 },
     { at: 12, path: 'sweep', from: 'right', type: 'dart', count: 7, low: 3 },
     { at: 15, formation: 'column', type: 'depot', count: 3 },
-    { at: 18, formation: 'escort', type: 'heavy', count: 4 },
+    { at: 18, formation: 'escort', type: 'heavy', count: 4, escort: 'dart' },
     { at: 24, formation: 'column', type: 'diver', count: 4, gap: 4 },
     { at: 26, formation: 'escort', type: 'turret', count: 2, escort: 'depot', x: 3 },
     { at: 29, formation: 'line', type: 'weaver', count: 3, gap: 1.4 },
@@ -119,7 +119,7 @@ export const LEVELS = [
     { at: 30, formation: 'column', type: 'diver', count: 4, gap: 4, x: -3 },
     { at: 33, formation: 'column', type: 'diver', count: 4, gap: 4, x: 3 },
     { at: 39, path: 'hook', from: 'left', type: 'weaver', count: 5, x: -1, gap: 1.4 },
-    { at: 45, formation: 'escort', type: 'heavy', count: 4 },
+    { at: 45, formation: 'escort', type: 'heavy', count: 4, escort: 'dart' },
   ],
   // 8
   [
@@ -141,7 +141,7 @@ export const LEVELS = [
   ],
   // 9
   [
-    { at: 0, formation: 'escort', type: 'heavy', count: 4 },
+    { at: 0, formation: 'escort', type: 'heavy', count: 4, escort: 'dart' },
     { at: 6, formation: 'pincer', type: 'diver', count: 4, gap: 4, spread: 4 },
     { at: 11, formation: 'vee', type: 'weaver', count: 3, gap: 1.2 },
     { at: 13, path: 'sweep', from: 'left', type: 'dart', count: 7 },
@@ -159,7 +159,7 @@ export const LEVELS = [
     { at: 0, formation: 'vee', type: 'dart', count: 9 },
     { at: 3, formation: 'pincer', type: 'diver', count: 4, gap: 4, spread: 4 },
     { at: 5, formation: 'pincer', type: 'turret', count: 2, spread: 4 },
-    { at: 8, formation: 'escort', type: 'heavy', count: 4, x: -1.5 },
+    { at: 8, formation: 'escort', type: 'heavy', count: 4, x: -1.5, escort: 'dart' },
     { at: 12, formation: 'escort', type: 'turret', count: 4, escort: 'depot' },
     { at: 14, formation: 'line', type: 'weaver', count: 3, gap: 1.4 },
     { at: 16, path: 'loop', from: 'left', type: 'dart', count: 7, x: -1 },

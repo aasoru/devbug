@@ -1,9 +1,10 @@
-import { clock } from './i18n';
+import { clock } from '@/components/shooter/language';
+import { MenuLayer } from '@/components/shooter/Menu';
+import { SettingsPanel } from '@/components/shooter/SettingsPanel';
 import { LEVEL_COUNT } from './levels';
 import { Hangar } from './Hangar';
 import { GameOver, LevelCleared, PauseMenu, StartMenu } from './Menus';
 import { Readouts } from './Readouts';
-import { SettingsPanel } from './SettingsPanel';
 
 const BANNER_FOR = 3; // s the banner shows when a level starts, its boss comes in or goes down, or the game is won
 
@@ -100,13 +101,7 @@ export function Hud({ t, phase, panel, settings, progress, earned, startLevel, h
       <div role="status" className="pointer-events-none absolute inset-x-0 top-1/3 text-center text-3xl font-bold text-white text-shadow-md text-shadow-black">
         {banner}
       </div>
-      {menu && (
-        <div className="absolute inset-0 flex overflow-y-auto bg-black/60 p-6 text-center text-white">
-          {/* Centred by its margins, not by the box: when it's too tall it scrolls from its top
-              (a centred box would leave its top out of reach). */}
-          <div className="m-auto flex max-w-full flex-col items-center gap-4">{menu}</div>
-        </div>
-      )}
+      {menu && <MenuLayer>{menu}</MenuLayer>}
     </>
   );
 }

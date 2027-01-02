@@ -1,6 +1,6 @@
 import { ConeGeometry, TorusGeometry } from 'three';
 
-import { ball, merge, mirror, plate } from './parts';
+import { ball, merge, mirror, plate } from '@/components/shooter/models/parts';
 
 // The power-ups as they fall, built in code like the ships: each one a shape that says what it
 // does, not only a colour (four arrowheads, two of them fanning out, a double chevron, a ring, a cross), so

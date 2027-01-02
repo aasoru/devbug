@@ -3,8 +3,8 @@ import { DAMAGE } from '@/components/SkyRaid/damage';
 import { DIFFICULTIES } from '@/components/SkyRaid/difficulty';
 import { createGame, RULES, stepGame } from '@/components/SkyRaid/engine';
 import { enemyAt, ENEMY_TYPES } from '@/components/SkyRaid/enemies';
-import { depthScale, sink } from '@/components/SkyRaid/perspective';
-import { GROUND_SPEED } from '@/components/SkyRaid/terrain';
+import { depthScale, sink } from '@/components/shooter/perspective';
+import { GROUND_SPEED } from '@/components/shooter/terrain';
 import { homeIn } from '@/components/SkyRaid/weapons';
 import { schedule } from '@/components/SkyRaid/waves';
 

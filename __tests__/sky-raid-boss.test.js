@@ -5,7 +5,7 @@ import { fireGuns, MISSILE_SPEED } from '@/components/SkyRaid/bossWeapons';
 import { DAMAGE, MAX_HEALTH, RAM_HITS } from '@/components/SkyRaid/damage';
 import { bossArrives, createGame, RULES, stepGame } from '@/components/SkyRaid/engine';
 import { FIELD } from '@/components/SkyRaid/field';
-import { KIT_PARTS } from '@/components/SkyRaid/models/kit';
+import { KIT_PARTS } from '@/components/shooter/models/kit';
 
 const run = (game, seconds) => {
   for (let i = 0; i < Math.round(seconds * 60); i++) stepGame(game, {}, 1 / 60);

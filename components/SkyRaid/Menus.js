@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { Actions, Title } from '@/components/shooter/Menu';
 import { Button, buttonClassName } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { DIFFICULTIES } from './difficulty';
@@ -8,9 +9,6 @@ import { DIFFICULTIES } from './difficulty';
 // cleared level and the end of a game. `settingsRef` and `hangarRef` go on the buttons that open
 // those panels, so focus comes back to them when they close. The start screen's pickers take the
 // dark theme's colours, like the settings' controls (the panel is dark whatever the site's theme).
-
-const Title = ({ children }) => <h2 className="text-2xl font-bold">{children}</h2>;
-const Actions = ({ children }) => <div className="flex w-48 flex-col gap-2">{children}</div>;
 
 // reached: the furthest level unlocked (the picker offers those); credits: the player's, if any;
 // best: the record in the difficulty picked.

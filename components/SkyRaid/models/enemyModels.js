@@ -1,6 +1,6 @@
 import { ConeGeometry, CylinderGeometry } from 'three';
 
-import { ball, lathe, merge, mirror, plate } from './parts';
+import { ball, lathe, merge, mirror, plate } from '@/components/shooter/models/parts';
 import { makeTargetModels } from './targetModels';
 
 // The enemy ships, built from three.js pieces in code (no model files). Each type is two

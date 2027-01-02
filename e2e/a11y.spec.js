@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { test, expect, GAME_LOAD, EVERY_PAGE } from './fixtures';
+import { test, expect, GAME_CLOCK, GAME_LOAD, meetFirstWave, SMALL_WINDOW, EVERY_PAGE } from './fixtures';
 import { makePng } from './png';
 
 // WCAG 2.2 level AA, checked by axe-core (CLAUDE.md, "Usability & accessibility"). axe catches
@@ -107,6 +107,40 @@ for (const scheme of ['light', 'dark']) {
       await expectAccessible(page, 'sky raid full screen settings');
       await page.getByRole('button', { name: 'Back' }).click();
       await expectAccessible(page, 'sky raid full screen');
+    });
+
+    test('kestrel in use: hangar, starting over, playing, paused, shot down', async ({ page }) => {
+      test.slow(); // GAME_CLOCK is as long as a whole test's usual limit
+      await page.addInitScript(() => localStorage.setItem('kestrel:pilot', JSON.stringify({ credits: 1000, energy: 1, extra: 0, weapons: ['micro', 'interceptor'] })));
+      await page.goto('/kestrel');
+      await expect(page.getByRole('application', { name: /Kestrel/ }).locator('canvas')).toBeVisible(GAME_LOAD);
+      await page.getByRole('button', { name: 'New pilot' }).click();
+      await expectAccessible(page, 'kestrel starting over');
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Hangar' }).click();
+      await page.getByRole('button', { name: /^Buy .*Heavy beam/ }).click(); // a status line to check too
+      await expectAccessible(page, 'kestrel hangar');
+      await page.setViewportSize(SMALL_WINDOW);
+      await page.getByRole('button', { name: 'Take off' }).click();
+      await expectAccessible(page, 'kestrel playing');
+      await page.keyboard.press('p');
+      await expectAccessible(page, 'kestrel paused');
+      await page.keyboard.press('p');
+      await meetFirstWave(page);
+      await expect(page.getByRole('heading', { name: 'Shot down' })).toBeVisible(GAME_CLOCK);
+      await expectAccessible(page, 'kestrel shot down');
+    });
+
+    test('kestrel on a phone: upright, sideways, hangar', async ({ browser }) => {
+      const context = await browser.newContext({ colorScheme: scheme, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+      const page = await context.newPage();
+      await page.goto('/kestrel');
+      await expect(page.getByText('Turn your phone')).toBeVisible(GAME_LOAD);
+      await expectAccessible(page, 'kestrel on an upright phone');
+      await page.setViewportSize({ width: 844, height: 390 });
+      await page.getByRole('button', { name: 'Hangar' }).click();
+      await expectAccessible(page, 'kestrel hangar on a phone held sideways');
+      await context.close();
     });
 
     test('phone: the menu open', async ({ page }) => {

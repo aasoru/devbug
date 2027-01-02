@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { loadStored, saveStored } from '../storage';
+import { loadStored, saveStored } from '@/components/shooter/storage';
 import { DEBUG_KEY, readCheats } from './cheats';
 
 // The debug settings, remembered in this browser between sessions (so a hitbox view or a fixed

@@ -2,53 +2,32 @@
 
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { ConeGeometry, CylinderGeometry, Object3D, SphereGeometry } from 'three';
+import { ConeGeometry, CylinderGeometry, SphereGeometry } from 'three';
 
-import { Backdrop } from './Backdrop';
+import { Backdrop } from '@/components/shooter/Backdrop';
+import { Explosions } from '@/components/shooter/Explosions';
+import { TILTED } from '@/components/shooter/framing';
+import { useFieldCamera } from '@/components/shooter/hooks/useFieldCamera';
+import { usePointerTarget } from '@/components/shooter/hooks/usePointerTarget';
+import { usePrefersReducedMotion } from '@/components/shooter/hooks/usePrefersReducedMotion';
+import { Lighting } from '@/components/shooter/Lighting';
+import { Pickups } from '@/components/shooter/Pickups';
+import { shakeAt } from '@/components/shooter/shake';
+import { placeShots, Swarm } from '@/components/shooter/Swarm';
 import { Beams } from './Beams';
 import { BossShip } from './BossShip';
 import { EnemyFleet } from './EnemyFleet';
-import { Explosions } from './Explosions';
-import { Lighting } from './Lighting';
-import { Pickups } from './Pickups';
-import { RULES, stepGame } from './engine';
-import { showInstances } from './instances';
-import { shakeAt } from './shake';
-import { useFieldCamera } from './hooks/useFieldCamera';
-import { usePointerTarget } from './hooks/usePointerTarget';
-import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion';
+import { BLAST_LOOKS } from './blastLooks';
+import { blastLife, RULES, stepGame } from './engine';
+import { FIELD } from './field';
+import { terrainFor } from './lands';
 import { PlayerShip } from './models/PlayerShip';
+import { makePowerUpModels, POWER_UP_COLORS } from './models/powerUpModels';
 
 const MAX_SHOTS = 128;
 const BOLT = { radius: 0.06, length: 1.3 };
 const ROCKET = { radius: 0.17, length: 0.75 };
 const MAX_BANK = 0.6; // rad (~35°): how far the plane rolls into a turn at full sideways speed
-
-// Every shot is one instance of a single mesh: one draw, whatever their number, and
-// no React work per frame — their positions are written straight into the instance matrices.
-function Swarm({ ref, geometry, color, emissive, max }) {
-  return (
-    <instancedMesh ref={ref} args={[geometry, undefined, max]} frustumCulled={false}>
-      <meshStandardMaterial color={color} emissive={emissive} emissiveIntensity={0.6} />
-    </instancedMesh>
-  );
-}
-
-const dummy = new Object3D();
-// The shots of one `kind`, the plane's or the enemies', each pointing where it flies (a missile, or
-// a homing shot, reads as one).
-const placeShots = (mesh, shots, kind) => {
-  let n = 0;
-  for (const shot of shots) {
-    if (shot.kind !== kind || n >= mesh.instanceMatrix.count) continue;
-    dummy.position.set(shot.x, shot.y, 0);
-    dummy.rotation.set(0, 0, Math.atan2(shot.vy, shot.vx) - Math.PI / 2); // the cone's tip is +y
-    dummy.updateMatrix();
-    mesh.setMatrixAt(n++, dummy.matrix);
-  }
-  dummy.rotation.set(0, 0, 0);
-  showInstances(mesh, n);
-};
 
 // What the game is told each frame (one object, reused).
 const input = { x: 0, y: 0, target: null, fire: false };
@@ -60,7 +39,7 @@ const input = { x: 0, y: 0, target: null, fire: false };
 // HUD shows them). `level` sets the backdrop: its sky, or its land (terrain.js). `wide`: the frame
 // is wide (useWideFrame), which the camera's framing follows.
 export function Scene({ game, playing, level, wide, keys, autoFire, sound, onChange }) {
-  useFieldCamera(wide);
+  useFieldCamera(TILTED[wide ? 'wide' : 'tall'], FIELD);
   const plane = useRef(null);
   // For the plane's jets, shield bubble and hit effects: s since the shield last broke and since
   // damage last got through (game time: they freeze with the game).
@@ -170,13 +149,13 @@ export function Scene({ game, playing, level, wide, keys, autoFire, sound, onCha
   return (
     <>
       <Lighting />
-      <Backdrop game={game} playing={playing} calm={calm} level={level} />
+      <Backdrop game={game} field={FIELD} playing={playing} calm={calm} level={level} land={terrainFor(level)} />
       <PlayerShip ref={plane} calm={calm} status={status} />
       <EnemyFleet ref={fleet} />
       <BossShip ref={boss} />
       <Beams ref={beams} />
-      <Pickups ref={pickups} />
-      <Explosions ref={blasts} />
+      <Pickups ref={pickups} makeModels={makePowerUpModels} colors={POWER_UP_COLORS} />
+      <Explosions ref={blasts} looks={BLAST_LOOKS} life={blastLife} />
       <Swarm ref={shots} geometry={shotGeometry} color="#fde047" emissive="#facc15" max={MAX_SHOTS} />
       <Swarm ref={homing} geometry={homingGeometry} color="#5eead4" emissive="#2dd4bf" max={MAX_SHOTS} />
       <Swarm ref={bolts} geometry={boltGeometry} color="#bfdbfe" emissive="#60a5fa" max={MAX_SHOTS} />
